@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.3.2-ui`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.3.2-ui)
+Current release: [`v4.3.3-ui`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.3.3-ui)
 - APK: `dfroot.apk`
-- Version: `4.3.2-ui` (`versionCode 34`), arm64 only
-- SHA-256: `79d533eee8204d7bcf773dca4ef5ecacef7962bf33984ae1e705a817b6255970`
+- Version: `4.3.3-ui` (`versionCode 35`), arm64 only
+- SHA-256: `4becbbff6d44ff323be0d930ab43f2c6af23d5b5cfc6680ac7ae6d1da82d14a6`
 - Signed with the v4.0 key, so it updates in place
 - CI build/tests passed; this revision was not tested on hardware
 
@@ -55,6 +55,20 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.3.3
+
+- The primary button is available again while root is live and reads
+  **Re-root**. It can be pressed repeatedly in one boot.
+- A live run re-applies the mount-master overlay (and KG fix), upgrades the
+  root-side supervisor, waits for `/dev/dfroot-status`, and probes `su`. It
+  reports `RE-ROOT OK` or `RE-ROOT FAILED` in the log.
+- It does **not** rewrite `libc`, `libc++`, `crash_dump64` or
+  `libbinderdebug.so` while they are live. The full DirtyFrag chain runs only
+  when `su` is dead and the one-shot `/dev/df` latch is absent.
+- A held mutex with dead `su` is still `needs-reboot`: the app cannot clear a
+  root-owned tmpfs file without root, so that case still needs the supervisor
+  to clear it or a reboot.
 
 ## What changed in 4.3.2
 
