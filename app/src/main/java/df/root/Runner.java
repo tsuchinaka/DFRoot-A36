@@ -166,8 +166,12 @@ final class Runner {
             }
         }
         boolean live = RootProbe.probe().live;
-        reporter.report("[re-root] su=" + (live ? "live" : "dead") + "\n");
-        return live;
+        RootSide side = RootSide.read();
+        reporter.report("[re-root] su=" + (live ? "live" : "dead")
+                + " published=" + side.published
+                + " sup=" + side.supervisorAlive
+                + " watch=" + side.watchdogAlive + "\n");
+        return live && side.published && side.supervisorAlive && side.watchdogAlive;
     }
 
     static String suScript(long timeoutSeconds, String script) {

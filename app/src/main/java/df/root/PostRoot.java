@@ -122,7 +122,9 @@ final class PostRoot {
                     + "  sc=0; [ -f /data/adb/service.d/dfroot-sup.sh ] && sc=1\n"
                     + "  mu=0; [ -e /dev/df ] && mu=1\n"
                     + "  su=0; [ \"$(id -u)\" = 0 ] && su=1\n"
-                    + "  printf 'boot=%s hb=%s sup=%s watch=%s scripts=%s module=%s mutex=%s su=%s\\n' \"$START_BOOT\" \"$(cut -d' ' -f1 /proc/uptime)\" \"$spid\" \"$wpid\" \"$sc\" \"$mod\" \"$mu\" \"$su\" > \"${STATUS}.tmp\" 2>/dev/null && chmod 644 \"${STATUS}.tmp\" 2>/dev/null && mv \"${STATUS}.tmp\" \"$STATUS\" 2>/dev/null && restorecon \"$STATUS\" 2>/dev/null\n"
+                    + "  supalive=0; [ -n \"$spid\" ] && [ -d \"/proc/$spid\" ] && supalive=1\n"
+                    + "  walive=0; [ -n \"$wpid\" ] && [ -d \"/proc/$wpid\" ] && walive=1\n"
+                    + "  printf 'boot=%s hb=%s sup=%s sup_alive=%s watch=%s watch_alive=%s scripts=%s module=%s mutex=%s su=%s\\n' \"$START_BOOT\" \"$(cut -d' ' -f1 /proc/uptime)\" \"$spid\" \"$supalive\" \"$wpid\" \"$walive\" \"$sc\" \"$mod\" \"$mu\" \"$su\" > \"${STATUS}.tmp\" 2>/dev/null && chmod 644 \"${STATUS}.tmp\" 2>/dev/null && mv \"${STATUS}.tmp\" \"$STATUS\" 2>/dev/null && restorecon \"$STATUS\" 2>/dev/null\n"
                     + "}\n"
                     + "revive_app() {\n"
                     + "  am start -n df.root/.MainActivity >/dev/null 2>&1\n"
@@ -264,7 +266,10 @@ final class PostRoot {
 
     /** Immediate user-triggered supervisor upgrade/repair, same path as tick. */
     static boolean repair(Context ctx) {
-        if (Runner.isClaimed(ctx) || !RootProbe.probe().live) {
+        // runChain already owns the chain claim while it calls this. The tick
+        // checks the claim before entering; a direct repair must not reject its
+        // own caller.
+        if (!RootProbe.probe().live) {
             return false;
         }
         writeScripts(ctx);

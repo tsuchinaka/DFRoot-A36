@@ -237,7 +237,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
                     }
                     report(if (ok) "\nRE-ROOT OK\n" else "\nRE-ROOT FAILED\n")
                     finishRun(context.getString(
-                        if (ok) R.string.result_reroot else R.string.result_installed_not_granted,
+                        if (ok) R.string.result_reroot else R.string.result_reroot_incomplete,
                     ))
                     return@launch
                 }

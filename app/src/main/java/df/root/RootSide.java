@@ -64,10 +64,17 @@ final class RootSide {
         s.rootProcess = "1".equals(map.get("su"));
         s.supervisorPid = (int) parse(map.get("sup"));
         s.watchdogPid = (int) parse(map.get("watch"));
-        s.supervisorAlive = s.supervisorPid > 0
-                && new File("/proc/" + s.supervisorPid).isDirectory();
-        s.watchdogAlive = s.watchdogPid > 0
-                && new File("/proc/" + s.watchdogPid).isDirectory();
+        // The root publisher checked /proc as root and includes explicit
+        // liveness flags: stat on another process's /proc entry is not reliable
+        // for untrusted_app on every Android/SELinux build.
+        String supAlive = map.get("sup_alive");
+        String watchAlive = map.get("watch_alive");
+        s.supervisorAlive = supAlive != null
+                ? "1".equals(supAlive)
+                : s.supervisorPid > 0 && new File("/proc/" + s.supervisorPid).isDirectory();
+        s.watchdogAlive = watchAlive != null
+                ? "1".equals(watchAlive)
+                : s.watchdogPid > 0 && new File("/proc/" + s.watchdogPid).isDirectory();
 
         double beat = parseDouble(map.get("hb"));
         double now = BootId.uptime();
