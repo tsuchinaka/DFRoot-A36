@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.3.3-ui`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.3.3-ui)
+Current release: [`v4.3.4-ui`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.3.4-ui)
 - APK: `dfroot.apk`
-- Version: `4.3.3-ui` (`versionCode 35`), arm64 only
-- SHA-256: `4becbbff6d44ff323be0d930ab43f2c6af23d5b5cfc6680ac7ae6d1da82d14a6`
+- Version: `4.3.4-ui` (`versionCode 36`), arm64 only
+- SHA-256: `b557e2b8166fca54c575869f7af8235f5e149d493542fc50da96a54ed1f15f02`
 - Signed with the v4.0 key, so it updates in place
 - CI build/tests passed; this revision was not tested on hardware
 
@@ -55,6 +55,18 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.3.4
+
+- Re-root no longer skips the supervisor repair: `runChain` owns the chain
+  claim, and `PostRoot.repair` was rejecting that same caller before
+  `launchScript` could run.
+- `/dev/dfroot-status` now carries `sup_alive` and `watch_alive` computed by the
+  root publisher. The app no longer depends on `stat(/proc/<other-pid>)`, which
+  is unreliable for untrusted_app across SELinux builds.
+- Re-root logs `su`, `published`, `sup` and `watch`, and succeeds only when the
+  supervisor and watchdog both report alive. An incomplete keeper gets its own
+  result message instead of a generic su failure.
 
 ## What changed in 4.3.3
 
