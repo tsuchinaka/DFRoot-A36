@@ -142,6 +142,34 @@ final class Runner {
         }
     }
 
+    /**
+     * User-triggered re-root while su already answers. Re-applies the mount
+     * overlay and upgrades the root-side supervisor without touching system
+     * page cache or re-entering the one-shot exploit latch. This is safe to run
+     * as many times as the operator wants in one boot.
+     */
+    static boolean reRoot(Context ctx, IReporter reporter) {
+        reporter.report("=== re-root (su already live) ===\n");
+        applyOverlay(ctx, reporter, 15000L);
+        boolean repaired = PostRoot.repair(ctx);
+        reporter.report("[re-root] supervisor=" + (repaired ? "refreshed" : "not refreshed") + "\n");
+        for (int i = 0; i < 15; i++) {
+            if (RootProbe.probe().live && RootSide.read().published) {
+                reporter.report("[re-root] status published\n");
+                return true;
+            }
+            try {
+                Thread.sleep(1000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        boolean live = RootProbe.probe().live;
+        reporter.report("[re-root] su=" + (live ? "live" : "dead") + "\n");
+        return live;
+    }
+
     static String suScript(long timeoutSeconds, String script) {
         String out = runAndRead(timeoutSeconds, "su", "--mount-master", "-c", script);
         if (out == null) {

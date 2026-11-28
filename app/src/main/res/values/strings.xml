@@ -35,6 +35,8 @@
     <string name="manager_absent">not installed</string>
 
     <string name="action_jailbreak">Jailbreak</string>
+    <string name="action_reroot">Re-root</string>
+    <string name="result_reroot">Re-root refreshed: overlay applied, supervisor updated, su live.</string>
     <string name="action_jailbreak_again">Run again</string>
     <string name="action_running">Running…</string>
     <string name="action_auto_root">Auto-jailbreak on boot</string>

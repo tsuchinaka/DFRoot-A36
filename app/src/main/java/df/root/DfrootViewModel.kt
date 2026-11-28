@@ -227,13 +227,18 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         runJob = viewModelScope.launch {
             val startedAt = SystemClock.elapsedRealtime()
             try {
-                // Never re-run the memory-patching exploit while su already
-                // answers. The supervisor repair path is PostRoot.tick, not
-                // another kernel patch; the button is disabled too, and this
-                // guards against a stale UI state.
                 val alreadyLive = withContext(Dispatchers.IO) { RootProbe.probe().live }
                 if (alreadyLive) {
-                    finishRun(context.getString(R.string.su_ok))
+                    // Re-root is a safe refresh while su answers: overlay plus
+                    // supervisor, never another page-cache exploit. The full
+                    // exploit is only for a dead, unpoisoned boot.
+                    val ok = withContext(Dispatchers.IO) {
+                        Runner.reRoot(context, this@DfrootViewModel)
+                    }
+                    report(if (ok) "\nRE-ROOT OK\n" else "\nRE-ROOT FAILED\n")
+                    finishRun(context.getString(
+                        if (ok) R.string.result_reroot else R.string.result_installed_not_granted,
+                    ))
                     return@launch
                 }
                 val rc = withContext(Dispatchers.IO) { Runner.run(context, this@DfrootViewModel, false) }

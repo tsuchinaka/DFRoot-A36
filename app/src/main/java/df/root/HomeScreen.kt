@@ -186,7 +186,7 @@ fun HomeScreen(
         item {
             Button(
                 onClick = onRun,
-                enabled = !state.running && state.targetOk && !state.rootLive,
+                enabled = !state.running && state.targetOk,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp),
@@ -202,7 +202,7 @@ fun HomeScreen(
                     text = stringResource(
                         when {
                             state.running -> R.string.action_running
-                            state.rootLive -> R.string.root_live
+                            state.rootLive -> R.string.action_reroot
                             state.chainRan -> R.string.action_jailbreak_again
                             else -> R.string.action_jailbreak
                         },
