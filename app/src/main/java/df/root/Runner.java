@@ -467,9 +467,13 @@ final class Runner {
             helper.setReadable(true, false);
             helper.setExecutable(true, false);
         }
+        // SimStateChangeReceiver is not part of IntegritySeUtil's checked set.
+        // Disabling it keeps the client from evaluating a missing tray; the
+        // forced pass in KgWatchdog remains the recovery path for boot policy.
         String script = ""
                 + "set +e\n"
                 + "HELPER='" + helper.getAbsolutePath() + "'\n"
+                + "/system/bin/pm disable --user 0 com.samsung.android.kgclient/com.samsung.android.kgclient.receiver.SimStateChangeReceiver >/dev/null 2>&1\n"
                 + "OUT=$($HELPER unlock)\n"
                 + "echo \"$OUT\"\n"
                 + "PRE=$(echo \"$OUT\" | sed -n 's/^pre_state=\\(-*[0-9][0-9]*\\).*/\\1/p')\n"

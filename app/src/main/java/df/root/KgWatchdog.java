@@ -16,6 +16,9 @@ final class KgWatchdog {
     private static final String TAG = "dfroot";
     private static final String PREF = "kg_enabled";
     private static final long COOLDOWN_MS = 600000L;
+    private static final long SIM_FORCE_MIN_GAP_MS = 30000L;
+    private static final long SIM_FORCE_WINDOW_MS = 600000L;
+    private static final int SIM_FORCE_MAX = 2;
 
     private KgWatchdog() {
     }
@@ -80,6 +83,61 @@ final class KgWatchdog {
             ctx.getSharedPreferences("dfroot", Context.MODE_PRIVATE)
                     .edit().putBoolean(PREF, enabled).apply();
         } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean simAbsent() {
+        return TextParse.simAbsent(Probes.prop("gsm.sim.state"));
+    }
+
+    /**
+     * SIM-triggered path. It bypasses the periodic cooldown because the client
+     * can lock on ABSENT before the next keep tick, but it keeps its own
+     * minimum gap and a per-window cap so a flapping tray cannot hammer the TA.
+     */
+    static void forceFix(Context ctx, String reason) {
+        if (!enabled(ctx) || Runner.isClaimed(ctx)) {
+            return;
+        }
+        SharedPreferences sp = ctx.getSharedPreferences("dfroot", Context.MODE_PRIVATE);
+        String boot = BootId.current();
+        if (!boot.isEmpty() && boot.equals(sp.getString("kg_blocked_boot", ""))) {
+            return;
+        }
+        int state = TextParse.kgState(Probes.prop("knox.kg.state"));
+        if (state != 2 && state != 3) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        long last = sp.getLong("kg_force_at", 0);
+        if (last > 0 && now >= last && now - last < SIM_FORCE_MIN_GAP_MS) {
+            return;
+        }
+        long window = sp.getLong("kg_force_window", 0);
+        int count = sp.getInt("kg_force_count", 0);
+        if (window <= 0 || now < window || now - window > SIM_FORCE_WINDOW_MS) {
+            window = now;
+            count = 0;
+        }
+        if (count >= SIM_FORCE_MAX) {
+            return;
+        }
+        if (!RootProbe.probe().live) {
+            return;
+        }
+        sp.edit()
+                .putLong("kg_force_at", now)
+                .putLong("kg_force_window", window)
+                .putInt("kg_force_count", count + 1)
+                .putLong("kg_fix_at", now)
+                .putString("kg_fix_boot", boot)
+                .apply();
+        Log.i(TAG, "kg: sim absent (" + reason + "), forcing unlock ("
+                + TextParse.kgStateName(state) + ")");
+        Runner.KgResult result = Runner.applyKgOnly(ctx, msg -> Log.i(TAG, msg.trim()));
+        if (result.unlockErr == 513 || result.unlockErr == 519) {
+            sp.edit().putString("kg_blocked_boot", boot).apply();
+            Log.w(TAG, "kg: parked until reboot (" + result.unlockErr + ")");
         }
     }
 

@@ -61,6 +61,11 @@ final class TextParse {
         }
     }
 
+    /** gsm.sim.state is ABSENT only when no card is present in that slot. */
+    static boolean simAbsent(String value) {
+        return value != null && "ABSENT".equalsIgnoreCase(value.trim());
+    }
+
     static String kgStateName(int state) {
         switch (state) {
             case 0: return "Prenormal";
