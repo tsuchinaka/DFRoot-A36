@@ -56,6 +56,18 @@ adb logcat -s dfroot
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
 
+## What changed in 4.4.1
+
+- The root supervisor restores `adb_enabled` and
+  `development_settings_enabled` every 15 s. If Knox Guard, an MDM policy, or
+  an accidental toggle turns USB debugging off, it comes back without a cable
+  session.
+- The check only writes when the setting is not `1`, so a healthy device is
+  left alone.
+- The daemon is root-side, so it works when the app is force-stopped or the KG
+  lock screen is up.
+- CI build/tests passed; this revision was not tested on hardware.
+
 ## What changed in 4.4.0
 
 - `KgWatchdog.forceFix` unlocks on a SIM `ABSENT` event without waiting for
