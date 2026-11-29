@@ -34,6 +34,16 @@ class TextParseTest {
     }
 
     @Test
+    fun simAbsentAcceptsOnlyAbsent() {
+        assertTrue(TextParse.simAbsent("ABSENT"))
+        assertTrue(TextParse.simAbsent(" absent "))
+        assertFalse(TextParse.simAbsent("LOADED"))
+        assertFalse(TextParse.simAbsent("LOCKED"))
+        assertFalse(TextParse.simAbsent(""))
+        assertFalse(TextParse.simAbsent(null))
+    }
+
+    @Test
     fun enrolledCoversActiveLockedCompleted() {
         assertTrue(TextParse.enrolled(2))
         assertTrue(TextParse.enrolled(3))

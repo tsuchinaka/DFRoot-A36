@@ -7,8 +7,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
@@ -17,6 +19,7 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import androidx.core.app.ActivityCompat;
@@ -41,6 +44,7 @@ public class KeepService extends Service {
     private static final String TAG = "dfroot";
     private static final String CHANNEL = "dfroot-keep";
     private static final String EXTRA_CHAIN = "dfroot.extra.CHAIN_ACTION";
+    private static final String EXTRA_KG = "dfroot.extra.KG_REASON";
     private static final int NOTIF_ID = 7;
     private static final int KEEP_ALARM_CODE = 1002;
     private static final int RETRY_ALARM_CODE = 1003;
@@ -141,6 +145,26 @@ public class KeepService extends Service {
                 ctx.startService(i);
             } catch (Throwable t2) {
                 Log.w(TAG, "chain start: " + t2);
+            }
+        }
+    }
+
+    /** Delivers a SIM-triggered KG pass without starting a second worker. */
+    static void requestKg(Context ctx, String reason) {
+        Intent i = new Intent(ctx, KeepService.class)
+                .putExtra(EXTRA_KG, reason == null ? "sim" : reason);
+        try {
+            if (running) {
+                ctx.startService(i);
+            } else {
+                ctx.startForegroundService(i);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "kg start fg: " + t);
+            try {
+                ctx.startService(i);
+            } catch (Throwable t2) {
+                Log.w(TAG, "kg start: " + t2);
             }
         }
     }
@@ -274,6 +298,18 @@ public class KeepService extends Service {
         if (shouldKeep(this)) {
             scheduleKeep(this, currentKeepDelay());
         }
+        String kg = intent == null ? null : intent.getStringExtra(EXTRA_KG);
+        if (kg != null) {
+            final String reason = kg;
+            final Context app = getApplicationContext();
+            KG.execute(() -> {
+                try {
+                    KgWatchdog.forceFix(app, reason);
+                } catch (Throwable t) {
+                    Log.w(TAG, "kg sim: " + t);
+                }
+            });
+        }
         String chain = intent == null ? null : intent.getStringExtra(EXTRA_CHAIN);
         if (chain != null) {
             final String action = chain;
@@ -288,7 +324,7 @@ public class KeepService extends Service {
                     CHAIN_QUEUED.set(false);
                 }
             });
-        } else if (!shouldKeep(this)) {
+        } else if (!shouldKeep(this) && kg == null) {
             stopIfIdle(this);
             return START_NOT_STICKY;
         }
@@ -316,6 +352,10 @@ public class KeepService extends Service {
         }
         try {
             unregisterReceiver(pokeReceiver);
+        } catch (Throwable ignored) {
+        }
+        try {
+            unregisterReceiver(simReceiver);
         } catch (Throwable ignored) {
         }
         super.onDestroy();
@@ -366,12 +406,32 @@ public class KeepService extends Service {
         }
     };
 
+    private final BroadcastReceiver simReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null
+                    || !TelephonyManager.ACTION_SIM_STATE_CHANGED.equals(intent.getAction())) {
+                return;
+            }
+            if (!TextParse.simAbsent(intent.getStringExtra("ss"))) {
+                return;
+            }
+            Log.i(TAG, "kg: sim absent broadcast");
+            requestKg(getApplicationContext(), "sim-absent");
+        }
+    };
+
     private void registerPokes() {
         try {
-            android.content.IntentFilter f = new android.content.IntentFilter();
+            IntentFilter f = new IntentFilter();
             f.addAction(Intent.ACTION_SCREEN_ON);
             f.addAction(Intent.ACTION_USER_PRESENT);
             registerReceiver(pokeReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+        }
+        try {
+            IntentFilter sim = new IntentFilter(TelephonyManager.ACTION_SIM_STATE_CHANGED);
+            registerReceiver(simReceiver, sim, Context.RECEIVER_NOT_EXPORTED);
         } catch (Throwable ignored) {
         }
     }
@@ -425,7 +485,11 @@ public class KeepService extends Service {
                                         && KG_QUEUED.compareAndSet(false, true)) {
                                     KG.execute(() -> {
                                         try {
-                                            KgWatchdog.maybeFix(KeepService.this);
+                                            if (KgWatchdog.simAbsent()) {
+                                                KgWatchdog.forceFix(KeepService.this, "tick");
+                                            } else {
+                                                KgWatchdog.maybeFix(KeepService.this);
+                                            }
                                         } catch (Throwable t) {
                                             Log.w(TAG, "kg: " + t);
                                         } finally {

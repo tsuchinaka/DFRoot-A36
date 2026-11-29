@@ -92,6 +92,16 @@
         </receiver>
 
         <receiver
+            android:name=".SimReceiver"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.SIM_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".RootReceiver"
             android:enabled="true"
             android:exported="true"
