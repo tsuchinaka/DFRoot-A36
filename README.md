@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.3.4-ui`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.3.4-ui)
+Current release: [`v4.4.0-sim`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.4.0-sim)
 - APK: `dfroot.apk`
-- Version: `4.3.4-ui` (`versionCode 36`), arm64 only
-- SHA-256: `b557e2b8166fca54c575869f7af8235f5e149d493542fc50da96a54ed1f15f02`
+- Version: `4.4.0-sim` (`versionCode 37`), arm64 only
+- SHA-256: `f196cf2802452c840ba5ee01603f4d150ab3f1bbfef0ff4db7dd0daf2ba7174e`
 - Signed with the v4.0 key, so it updates in place
 - CI build/tests passed; this revision was not tested on hardware
 
