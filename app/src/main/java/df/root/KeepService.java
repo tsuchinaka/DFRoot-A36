@@ -19,7 +19,6 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import androidx.core.app.ActivityCompat;
@@ -45,6 +44,7 @@ public class KeepService extends Service {
     private static final String CHANNEL = "dfroot-keep";
     private static final String EXTRA_CHAIN = "dfroot.extra.CHAIN_ACTION";
     private static final String EXTRA_KG = "dfroot.extra.KG_REASON";
+    private static final String ACTION_SIM_STATE = "android.intent.action.SIM_STATE_CHANGED";
     private static final int NOTIF_ID = 7;
     private static final int KEEP_ALARM_CODE = 1002;
     private static final int RETRY_ALARM_CODE = 1003;
@@ -410,7 +410,7 @@ public class KeepService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (intent == null
-                    || !TelephonyManager.ACTION_SIM_STATE_CHANGED.equals(intent.getAction())) {
+                    || !ACTION_SIM_STATE.equals(intent.getAction())) {
                 return;
             }
             if (!TextParse.simAbsent(intent.getStringExtra("ss"))) {
@@ -430,7 +430,7 @@ public class KeepService extends Service {
         } catch (Throwable ignored) {
         }
         try {
-            IntentFilter sim = new IntentFilter(TelephonyManager.ACTION_SIM_STATE_CHANGED);
+            IntentFilter sim = new IntentFilter(ACTION_SIM_STATE);
             registerReceiver(simReceiver, sim, Context.RECEIVER_NOT_EXPORTED);
         } catch (Throwable ignored) {
         }
