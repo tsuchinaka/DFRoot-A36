@@ -56,6 +56,23 @@ adb logcat -s dfroot
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
 
+## What changed in 4.4.0
+
+- `KgWatchdog.forceFix` unlocks on a SIM `ABSENT` event without waiting for
+  the 10 minute periodic cooldown. It keeps a 30 second minimum gap and a
+  two-per-ten-minute cap.
+- The KG pass disables
+  `com.samsung.android.kgclient/.receiver.SimStateChangeReceiver` before the TA
+  call. The component is not in `IntegritySeUtil`'s checked set, so the
+  integrity path does not re-enable it.
+- A manifest `SimReceiver` and a keep-service receiver both catch the protected
+  `SIM_STATE_CHANGED` broadcast; the keep tick also checks `gsm.sim.state` as a
+  fallback.
+- With the client SIM receiver disabled and the TA held at Completed, a missing
+  tray cannot drive a SIM-control lock. A boot policy applied before root is
+  live still needs the forced pass to recover.
+- CI build/tests passed; this revision was not tested on hardware.
+
 ## What changed in 4.3.4
 
 - Re-root no longer skips the supervisor repair: `runChain` owns the chain
