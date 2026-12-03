@@ -14,7 +14,7 @@ Current release: [`v4.5.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/release
 - Version: `4.5.0-adb` (`versionCode 39`), arm64 only
 - SHA-256: `9ccab2720ac65d8bde76d9d1514b45eadc51911b9245218cd0580df4fe0fa9f7`
 - Signed with the v4.0 key, so it updates in place
-- CI build/tests passed; this revision was not tested on hardware
+- Build and unit tests passed locally; this revision was not tested on hardware
 
 ## Requirements
 
