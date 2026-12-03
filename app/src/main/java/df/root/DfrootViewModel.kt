@@ -28,6 +28,7 @@ import java.io.FileOutputStream
 data class DfrootState(
     val running: Boolean = false,
     val log: String = "",
+    val showOnUnlock: Boolean = true,
     val suProbed: Boolean = false,
     val rootLive: Boolean = false,
     val suDetail: String = "",
@@ -74,6 +75,14 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
     private var lastProbeAt = 0L
     private var lastProbe: RootProbe.Result? = null
 
+    private val logLock = Any()
+    private val pendingLog = StringBuilder()
+    private var pendingPhase: String? = null
+    private var flushScheduled = false
+    private val logWriter = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "dfroot-log").apply { isDaemon = true }
+    }
+
     init {
         val target = TargetGuard.check(context)
         _state.update {
@@ -81,6 +90,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
                 kernelVersion = System.getProperty("os.version") ?: "",
                 deviceModel = android.os.Build.MODEL,
                 autoEnabled = isAutoEnabled(),
+                showOnUnlock = KeepService.isShowOnUnlock(context),
                 targetOk = target.ok,
                 targetDetail = target.detail,
             )
@@ -302,6 +312,12 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         report(context.getString(if (enabled) R.string.kg_enabled else R.string.kg_disabled) + "\n")
     }
 
+    fun setShowOnUnlock(enabled: Boolean) {
+        KeepService.setShowOnUnlock(context, enabled)
+        _state.update { it.copy(showOnUnlock = enabled) }
+        report(context.getString(if (enabled) R.string.show_on_unlock_enabled else R.string.show_on_unlock_disabled) + "\n")
+    }
+
     fun reboot() {
         viewModelScope.launch(Dispatchers.IO) {
             val out = Runner.suScript(20L, "reboot")
@@ -359,13 +375,64 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
     }
 
     override fun report(msg: String) {
+        if (msg.isEmpty()) {
+            return
+        }
         Log.i(TAG, msg.trim())
-        LogFiles.append(logFile, msg.toByteArray(), FILE_CAP, FILE_KEEP)
         val phase = phaseFor(msg)
+        var schedule = false
+        synchronized(logLock) {
+            pendingLog.append(msg)
+            if (pendingLog.length > LOG_LIMIT) {
+                pendingLog.delete(0, pendingLog.length - LOG_KEEP)
+            }
+            if (phase != null) {
+                pendingPhase = phase
+            }
+            if (!flushScheduled) {
+                flushScheduled = true
+                schedule = true
+            }
+        }
+        if (schedule) {
+            // One UI state write and one file append per burst instead of one
+            // per exploit line. The flush runs on its own thread so the main
+            // thread never pays the log file I/O.
+            try {
+                logWriter.schedule(java.lang.Runnable { flushPending() }, 150L,
+                    java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (t: Throwable) {
+                synchronized(logLock) { flushScheduled = false }
+            }
+        }
+    }
+
+    private fun flushPending() {
+        val chunk: String
+        val phase: String?
+        synchronized(logLock) {
+            flushScheduled = false
+            if (pendingLog.isEmpty()) {
+                return
+            }
+            chunk = pendingLog.toString()
+            pendingLog.setLength(0)
+            phase = pendingPhase
+            pendingPhase = null
+        }
+        LogFiles.append(logFile, chunk.toByteArray(Charsets.UTF_8), FILE_CAP, FILE_KEEP)
         _state.update { s ->
-            var log = s.log + msg
+            var log = s.log + chunk
             if (log.length > LOG_LIMIT) log = log.substring(log.length - LOG_KEEP)
             s.copy(log = log, phase = phase ?: s.phase)
+        }
+    }
+
+    /** Flush queued log lines on the writer thread and wait for the file write. */
+    private fun flushAndAwait() {
+        try {
+            logWriter.submit(java.lang.Runnable { flushPending() }).get()
+        } catch (_: Throwable) {
         }
     }
 
@@ -398,6 +465,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         viewModelScope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
+                    flushAndAwait()
                     readText(logFile).ifEmpty { _state.value.log }
                 }
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -410,12 +478,21 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
     }
 
     fun clearLog() {
+        synchronized(logLock) {
+            pendingLog.setLength(0)
+            pendingPhase = null
+        }
         _state.update { it.copy(log = "") }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                FileOutputStream(logFile, false).close()
-            } catch (_: Throwable) {
-            }
+        // Same single writer as the flushes: any queued append lands before
+        // this truncate, so clearing cannot be undone by a late flush.
+        try {
+            logWriter.execute(java.lang.Runnable {
+                try {
+                    FileOutputStream(logFile, false).close()
+                } catch (_: Throwable) {
+                }
+            })
+        } catch (_: Throwable) {
         }
         snack(R.string.log_cleared)
     }
@@ -424,6 +501,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         viewModelScope.launch {
             try {
                 val file = withContext(Dispatchers.IO) {
+                    flushAndAwait()
                     val text = readText(logFile).ifEmpty { _state.value.log }
                     exportFile(text, "dfroot-log.txt")
                 }
@@ -475,6 +553,10 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
     }
 
     private fun finishRun(message: String) {
+        try {
+            logWriter.execute(java.lang.Runnable { flushPending() })
+        } catch (_: Throwable) {
+        }
         Runner.release()
         _state.update { it.copy(running = false, snackbar = message, phase = "", runStartedAt = 0L) }
         viewModelScope.launch(Dispatchers.IO) {
@@ -587,6 +669,15 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         rc == 5 -> R.string.result_mount_failed
         rc == 6 -> R.string.result_staging_failed
         else -> R.string.result_patch_failed
+    }
+
+    override fun onCleared() {
+        try {
+            logWriter.execute(java.lang.Runnable { flushPending() })
+        } catch (_: Throwable) {
+        }
+        logWriter.shutdown()
+        super.onCleared()
     }
 
     private companion object {

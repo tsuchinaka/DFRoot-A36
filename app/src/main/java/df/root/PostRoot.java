@@ -94,6 +94,7 @@ final class PostRoot {
                     + "RUN=" + RUN_DIR + "\n"
                     + "LOG=/data/dfroot/log\n"
                     + "mkdir -p \"$RUN\" \"$LOG\" /data/adb/service.d 2>/dev/null\n"
+                    + "cmd appops set df.root SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1\n"
                     + "START_BOOT=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)\n"
                     + "pidf=\"$RUN/sup.pid\"\n"
                     + "if [ -f \"$pidf\" ]; then\n"
@@ -142,6 +143,7 @@ final class PostRoot {
                     + "  cmd appops set df.root RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1\n"
                     + "  cmd appops set df.root RUN_IN_BACKGROUND allow >/dev/null 2>&1\n"
                     + "  cmd appops set df.root START_FOREGROUND allow >/dev/null 2>&1\n"
+                    + "  cmd appops set df.root SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1\n"
                     + "  am set-standby-bucket df.root active >/dev/null 2>&1\n"
                     + "  cmd activity set-inactive df.root false >/dev/null 2>&1\n"
                     + "}\n"
@@ -396,6 +398,15 @@ final class PostRoot {
 
     private static void write(File dest, String content) {
         try {
+            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+            if (dest.isFile() && java.util.Arrays.equals(readAll(dest), bytes)) {
+                // Avoid churning the same script on every supervisor repair.
+                //noinspection ResultOfMethodCallIgnored
+                dest.setReadable(true, false);
+                //noinspection ResultOfMethodCallIgnored
+                dest.setExecutable(true, false);
+                return;
+            }
             File parent = dest.getParentFile();
             if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
                 return;
@@ -403,7 +414,7 @@ final class PostRoot {
             File tmp = new File(dest.getPath() + ".tmp");
             FileOutputStream out = new FileOutputStream(tmp, false);
             try {
-                out.write(content.getBytes(StandardCharsets.UTF_8));
+                out.write(bytes);
             } finally {
                 out.close();
             }
@@ -417,6 +428,32 @@ final class PostRoot {
             //noinspection ResultOfMethodCallIgnored
             dest.setExecutable(true, false);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static byte[] readAll(File file) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            long length = file.length();
+            if (length <= 0 || length > 65536L) {
+                return new byte[0];
+            }
+            byte[] out = new byte[(int) length];
+            int read = 0;
+            while (read < out.length) {
+                int n = in.read(out, read, out.length - read);
+                if (n <= 0) {
+                    break;
+                }
+                read += n;
+            }
+            if (read == out.length) {
+                return out;
+            }
+            byte[] trimmed = new byte[read];
+            System.arraycopy(out, 0, trimmed, 0, read);
+            return trimmed;
+        } catch (Throwable t) {
+            return new byte[0];
         }
     }
 

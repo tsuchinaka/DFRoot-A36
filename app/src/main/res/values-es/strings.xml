@@ -74,6 +74,10 @@
     <string name="kg_row">Desbloqueo de Knox Guard</string>
     <string name="kg_enabled">Desbloqueo de Knox Guard: activado</string>
     <string name="kg_disabled">Desbloqueo de Knox Guard: desactivado</string>
+    <string name="show_on_unlock_row">Abrir al desbloquear</string>
+    <string name="show_on_unlock_note">Trae DFRoot al frente al desbloquear o encender el teléfono. El supervisor root concede la excepción de lanzamiento en segundo plano.</string>
+    <string name="show_on_unlock_enabled">Abrir al desbloquear: activado</string>
+    <string name="show_on_unlock_disabled">Abrir al desbloquear: desactivado</string>
     <string name="kg_state_prenormal">Prenormal</string>
     <string name="kg_state_checking">Comprobando</string>
     <string name="kg_state_active">Activo</string>

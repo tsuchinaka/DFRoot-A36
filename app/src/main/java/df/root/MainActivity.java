@@ -6,9 +6,17 @@ import androidx.appcompat.app.AppCompatActivity;
 
 /**
  * Hosts the Compose UI. The exploit chain is driven by {@link Runner}; this
- * class only attaches the Compose tree.
+ * class only attaches the Compose tree. It also publishes whether the activity
+ * is currently visible so the keep service does not relaunch it on unlock when
+ * the user is already looking at it.
  */
 public class MainActivity extends AppCompatActivity {
+
+    private static volatile boolean visible;
+
+    static boolean isVisible() {
+        return visible;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -18,5 +26,17 @@ public class MainActivity extends AppCompatActivity {
         }
         KeepService.requestExemptions(this);
         DfrootUi.attach(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        super.onPause();
     }
 }

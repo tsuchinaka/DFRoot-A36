@@ -14,6 +14,7 @@
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include <sys/utsname.h>
+#include <signal.h>
 #include <time.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -119,94 +120,168 @@ static void compute_iv(const uint8_t old_content[16], const uint8_t desired[16],
         iv[i] = dec[i] ^ desired[i];
 }
 
-/* Run the patched crash_dump64 helper once and return its stdout pipe.
- * The helper writes up to one 4 KB page of data, so the parent can safely
- * wait for it before draining the pipe.
+/* Persistent vendor helper. crash_dump64 is patched once with splicehelper,
+ * exec'd once, and then driven over three pipes: commands on stdin, payload
+ * and page references on stdout, status lines on stderr. This replaces one
+ * fork/exec per 4 KB chunk (twice per chunk: read + splice) with a single
+ * process for the whole patch pass.
  */
-static int run_vendor_helper(off_t offset, const char *mode, size_t len,
-                             int *out_fd, struct Reporter *reporter) {
-    int p[2];
-    *out_fd = -1;
-    if (pipe(p) < 0) {
-        REPORTLN("pipe failed: %s", strerror(errno));
-        return -1;
-    }
-    g_metrics.pipes++;
-    fcntl(p[1], F_SETPIPE_SZ, 65536);
+struct VendorHelper {
+    pid_t pid;
+    int cmd_fd;
+    int data_fd;
+    int status_fd;
+    int ready;
+};
 
-    char offstr[24], lenstr[24];
-    snprintf(offstr, sizeof(offstr), "%ld", (long)offset);
-    snprintf(lenstr, sizeof(lenstr), "%zu", len);
+static struct VendorHelper g_vh = { .pid = -1, .cmd_fd = -1, .data_fd = -1,
+                                    .status_fd = -1, .ready = 0 };
 
-    int pid = (int)TEMP_FAILURE_RETRY(fork());
-    if (pid < 0) {
-        REPORTLN("fork failed: %s", strerror(errno));
-        close(p[0]); close(p[1]);
-        return -1;
-    }
-    if (pid == 0) {
-        close(p[0]);
-        if (p[1] != 1) {
-            if (dup2(p[1], 1) < 0) _exit(1);
-            close(p[1]);
-        }
-        execl(kCrashDump, "crashdump64", offstr, target_lib_path, mode, lenstr, NULL);
-        _exit(1);
-    }
-    close(p[1]);
-    g_metrics.helper_execs++;
+static void close_fd(int *fd) {
+    if (*fd >= 0) { close(*fd); *fd = -1; }
+}
 
+static int helper_alive(void) {
+    if (!g_vh.ready || g_vh.pid <= 0) return 0;
     int status = 0;
-    pid_t waited = TEMP_FAILURE_RETRY(waitpid(pid, &status, 0));
-    if (waited < 0) {
-        REPORTLN("helper waitpid failed: %s", strerror(errno));
-        close(p[0]);
-        return -1;
-    }
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        if (WIFEXITED(status))
-            REPORTLN("helper at 0x%lx %s/%zu exit %d", (long)offset, mode, len,
-                     WEXITSTATUS(status));
-        else if (WIFSIGNALED(status))
-            REPORTLN("helper at 0x%lx %s/%zu signal %d", (long)offset, mode, len,
-                     WTERMSIG(status));
-        else
-            REPORTLN("helper at 0x%lx %s/%zu status 0x%x", (long)offset, mode, len, status);
-        close(p[0]);
-        return -1;
-    }
-    *out_fd = p[0];
+    pid_t r = waitpid(g_vh.pid, &status, WNOHANG);
+    if (r == 0) return 1;
+    g_vh.ready = 0;
+    g_vh.pid = -1;
     return 0;
 }
 
-static int read_exact(int fd, uint8_t *buf, size_t len) {
-    size_t got = 0;
-    while (got < len) {
-        ssize_t n = TEMP_FAILURE_RETRY(read(fd, buf + got, len - got));
-        if (n <= 0) break;
-        got += (size_t)n;
+static int helper_start(struct Reporter *reporter) {
+    if (helper_alive()) return 0;
+    close_fd(&g_vh.cmd_fd);
+    close_fd(&g_vh.data_fd);
+    close_fd(&g_vh.status_fd);
+
+    int in[2], out[2], err[2];
+    if (pipe(in) < 0 || pipe(out) < 0 || pipe(err) < 0) {
+        REPORTLN("helper pipe failed: %s", strerror(errno));
+        return -1;
     }
-    return got == len ? 0 : -1;
+    fcntl(out[1], F_SETPIPE_SZ, 65536);
+    g_metrics.pipes += 3;
+
+    int pid = (int)TEMP_FAILURE_RETRY(fork());
+    if (pid < 0) {
+        REPORTLN("helper fork failed: %s", strerror(errno));
+        close(in[0]); close(in[1]);
+        close(out[0]); close(out[1]);
+        close(err[0]); close(err[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        if (dup2(in[0], 0) < 0 || dup2(out[1], 1) < 0 || dup2(err[1], 2) < 0)
+            _exit(1);
+        close(in[0]); close(in[1]);
+        close(out[0]); close(out[1]);
+        close(err[0]); close(err[1]);
+        execl(kCrashDump, "crashdump64", "0", target_lib_path, "d", (char *)NULL);
+        _exit(1);
+    }
+
+    close(in[0]);
+    close(out[1]);
+    close(err[1]);
+    g_vh.cmd_fd = in[1];
+    g_vh.data_fd = out[0];
+    g_vh.status_fd = err[0];
+    g_vh.pid = pid;
+    g_vh.ready = 1;
+    g_metrics.helper_execs++;
+    return 0;
+}
+
+static void helper_stop(void) {
+    close_fd(&g_vh.cmd_fd);
+    close_fd(&g_vh.data_fd);
+    close_fd(&g_vh.status_fd);
+    if (g_vh.pid > 0) {
+        kill(g_vh.pid, SIGTERM);
+        TEMP_FAILURE_RETRY(waitpid(g_vh.pid, NULL, 0));
+    }
+    g_vh.pid = -1;
+    g_vh.ready = 0;
+}
+
+static int read_status_line(char *buf, size_t cap) {
+    size_t n = 0;
+    while (n + 1 < cap) {
+        char c;
+        ssize_t r = TEMP_FAILURE_RETRY(read(g_vh.status_fd, &c, 1));
+        if (r <= 0) return -1;
+        if (c == '\n') { buf[n] = '\0'; return (int)n; }
+        buf[n++] = c;
+    }
+    buf[n] = '\0';
+    return (int)n;
+}
+
+static int helper_cmd(char op, off_t offset, size_t len, size_t *got,
+                      struct Reporter *reporter) {
+    if (helper_start(reporter) != 0) return -1;
+    char cmd[64];
+    int n = snprintf(cmd, sizeof(cmd), "%c %ld %zu\n", op, (long)offset, len);
+    if (n <= 0 || write(g_vh.cmd_fd, cmd, (size_t)n) != n) {
+        REPORTLN("helper command write failed at 0x%lx", (long)offset);
+        helper_stop();
+        return -1;
+    }
+    char status[64];
+    if (read_status_line(status, sizeof(status)) < 0) {
+        REPORTLN("helper died at 0x%lx", (long)offset);
+        helper_stop();
+        return -1;
+    }
+    if (strncmp(status, "OK", 2) != 0) {
+        REPORTLN("helper status %s at 0x%lx", status, (long)offset);
+        helper_stop();
+        return -1;
+    }
+    size_t done = len;
+    if (op == 'r' && status[2] == ' ') {
+        done = (size_t)strtoul(status + 3, NULL, 10);
+    }
+    if (got) *got = done;
+    return 0;
 }
 
 /* Read a vendor-file chunk without consuming its page-cache references. */
 static int read_vendor_chunk(off_t offset, uint8_t *buf, size_t len,
                              struct Reporter *reporter) {
     size_t want = len > 4096 ? 4096 : len;
-    int fd = -1;
-    if (run_vendor_helper(offset, "rb", want, &fd, reporter) != 0) return -1;
-    int ret = read_exact(fd, buf, want);
-    close(fd);
-    if (ret != 0) REPORTLN("read_vendor at 0x%lx short read (%zu)", (long)offset, want);
-    return ret;
+    size_t got = 0;
+    if (helper_cmd('r', offset, want, &got, reporter) != 0) return -1;
+    if (got != want) {
+        REPORTLN("read_vendor at 0x%lx short read (%zu/%zu)", (long)offset, got, want);
+        return -1;
+    }
+    size_t done = 0;
+    while (done < got) {
+        ssize_t n = TEMP_FAILURE_RETRY(read(g_vh.data_fd, buf + done, got - done));
+        if (n <= 0) break;
+        done += (size_t)n;
+    }
+    if (done != got) {
+        REPORTLN("read_vendor at 0x%lx pipe short (%zu/%zu)", (long)offset, done, got);
+        helper_stop();
+        return -1;
+    }
+    return 0;
 }
 
-/* Put a 4 KB vendor chunk into a pipe as page-cache references. The patcher
- * consumes 16 bytes per ESP packet instead of forking the helper per block.
+/* Put a 4 KB vendor chunk into the persistent data pipe as page-cache
+ * references. The patcher consumes 16 bytes per ESP packet from g_vh.data_fd.
  */
 static int bulk_splice_vendor(off_t offset, size_t len, int *src_fd,
                               struct Reporter *reporter) {
-    return run_vendor_helper(offset, "sb", len, src_fd, reporter);
+    size_t got = 0;
+    if (helper_cmd('s', offset, len, &got, reporter) != 0) return -1;
+    *src_fd = g_vh.data_fd;
+    return 0;
 }
 
 /* ESP layout: SPI(4) + Seq(4) + IV(16) + ciphertext==file_page(16) = 40 bytes.
@@ -375,11 +450,15 @@ static int patch_file_cbc_ex(const char *path, const char *payload, size_t len,
                 }
             }
             close(pfd[0]); close(pfd[1]);
-            close(src_fd);
             if (!write_ok) {
+                // A failed block can leave page references in the shared
+                // helper pipe; drop the daemon so the retry starts with an
+                // empty pipe and a fresh file offset base.
+                if (use_helper) helper_stop();
                 rc = -1;
                 break;
             }
+            if (!use_helper) close(src_fd);
             g_metrics.bytes_patched += n;
 
             if (use_helper) {
@@ -620,7 +699,8 @@ static int patch_ko(struct Reporter *reporter) {
 restore_crash:
     /* Nothing after patch #2 needs the splicehelper, and leaving it in
      * crash_dump64 kills tombstones and ANR collection for the rest of the
-     * boot. Put the original bytes back while we still can. */
+     * boot. Stop the daemon, then put the original bytes back while we still can. */
+    helper_stop();
     restore_region(kCrashDump, g_crash_orig, g_crash_len, reporter);
     free(g_crash_orig); g_crash_orig = NULL; g_crash_len = 0;
     return ret;
@@ -804,6 +884,8 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
             || sock_type != SOCK_DGRAM) {
         return 3;
     }
+    /* A dead vendor helper must fail the command, not kill the JNI thread. */
+    signal(SIGPIPE, SIG_IGN);
     struct Reporter ro = {.env = env, .obj = reporter_obj}, *reporter = &ro;
 
     memset(&g_metrics, 0, sizeof(g_metrics));

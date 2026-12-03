@@ -62,6 +62,9 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent == null ? "null" : String.valueOf(intent.getAction());
         Log.i(TAG, "boot: " + action);
+        if (Intent.ACTION_USER_PRESENT.equals(action)) {
+            KeepService.maybeShowUi(context.getApplicationContext(), action);
+        }
         if (!isAutoEnabled(context)) {
             Log.i(TAG, "boot: auto disabled, ignoring " + action);
             return;

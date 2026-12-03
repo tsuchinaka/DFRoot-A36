@@ -62,6 +62,10 @@
     <string name="kg_row">Knox Guard unlock</string>
     <string name="kg_enabled">Knox Guard unlock: enabled</string>
     <string name="kg_disabled">Knox Guard unlock: disabled</string>
+    <string name="show_on_unlock_row">Open on unlock</string>
+    <string name="show_on_unlock_note">Brings DFRoot to the front when you unlock or wake the phone. The root supervisor grants the background-launch exemption.</string>
+    <string name="show_on_unlock_enabled">Open on unlock: enabled</string>
+    <string name="show_on_unlock_disabled">Open on unlock: disabled</string>
     <string name="kg_state_prenormal">Prenormal</string>
     <string name="kg_state_checking">Checking</string>
     <string name="kg_state_active">Active</string>

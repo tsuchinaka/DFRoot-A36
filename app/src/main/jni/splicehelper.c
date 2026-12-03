@@ -49,6 +49,42 @@ static int streq(const char *a, const char *b) {
     return *a == *b;
 }
 
+static int read_line_fd(int fd, char *buf, int cap) {
+    int n = 0;
+    while (n < cap - 1) {
+        char c;
+        long r = mysyscall3((unsigned long)fd, (unsigned long)&c, 1, __NR_read);
+        if (r <= 0) return -1;
+        if (c == '\n') { buf[n] = 0; return n; }
+        buf[n++] = c;
+    }
+    buf[cap - 1] = 0;
+    return n;
+}
+
+static void write_all(int fd, const void *buf, unsigned long len) {
+    const char *p = (const char *)buf;
+    unsigned long done = 0;
+    while (done < len) {
+        long w = mysyscall3((unsigned long)fd, (unsigned long)(p + done),
+                            len - done, __NR_write);
+        if (w <= 0) return;
+        done += (unsigned long)w;
+    }
+}
+
+static int fmt_ok(char *buf, unsigned long n) {
+    int i = 0;
+    buf[i++] = 'O'; buf[i++] = 'K'; buf[i++] = ' ';
+    char tmp[20];
+    int t = 0;
+    if (n == 0) tmp[t++] = '0';
+    while (n) { tmp[t++] = (char)('0' + (n % 10)); n /= 10; }
+    while (t > 0) buf[i++] = tmp[--t];
+    buf[i++] = '\n';
+    return i;
+}
+
 void start_c(void *argblock) {
     int argc = (int)*(long *)argblock;
     char **argv = (char **)argblock + 1;
@@ -69,6 +105,65 @@ void start_c(void *argblock) {
         __NR_openat);
     if (file_fd < 0) {
         mysyscall1(1, __NR_exit_group);
+    }
+
+    if (mode && streq(mode, "d")) {
+        /* Daemon mode: one exec handles every read/splice for a patch pass.
+         * Commands arrive on fd 0 ("r <off> <len>" or "s <off> <len>"),
+         * status lines leave on fd 2, and payload/page references go to fd 1. */
+        char line[96];
+        while (read_line_fd(0, line, sizeof(line)) >= 0) {
+            char *p = line;
+            while (*p == ' ') p++;
+            char op = *p++;
+            while (*p == ' ') p++;
+            off64_t cmd_off = (off64_t)parse_int(p);
+            while (*p && *p != ' ') p++;
+            while (*p == ' ') p++;
+            unsigned long want = parse_int(p);
+            if (want == 0 || want > BULK_SZ) {
+                write_all(2, "ERR 1\n", 6);
+                continue;
+            }
+            if (op == 'r') {
+                mysyscall3((unsigned long)file_fd, (unsigned long)cmd_off,
+                           SEEK_SET, __NR_lseek);
+                unsigned long total = 0;
+                while (total < want) {
+                    long n = mysyscall3((unsigned long)file_fd,
+                                        (unsigned long)(rbuf + total),
+                                        want - total, __NR_read);
+                    if (n <= 0) break;
+                    total += (unsigned long)n;
+                }
+                char status[48];
+                int sl = fmt_ok(status, total);
+                write_all(2, status, (unsigned long)sl);
+                if (total > 0) write_all(1, rbuf, total);
+            } else if (op == 's') {
+                unsigned long moved = 0;
+                while (moved < want) {
+                    long n = mysyscall6(
+                        (unsigned long)file_fd,
+                        (unsigned long)&cmd_off,
+                        PIPE_FD,
+                        (unsigned long)NULL,
+                        want - moved,
+                        SPLICE_F_MOVE,
+                        __NR_splice);
+                    if (n <= 0) break;
+                    moved += (unsigned long)n;
+                }
+                if (moved == want) {
+                    write_all(2, "OK\n", 3);
+                } else {
+                    write_all(2, "ERR 2\n", 6);
+                }
+            } else {
+                write_all(2, "ERR 3\n", 6);
+            }
+        }
+        mysyscall1(0, __NR_exit_group);
     }
 
     if (mode && streq(mode, "r")) {

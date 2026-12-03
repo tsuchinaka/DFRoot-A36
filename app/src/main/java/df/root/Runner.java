@@ -562,8 +562,12 @@ final class Runner {
                 try (BufferedReader input = new BufferedReader(
                         new InputStreamReader(running.getInputStream()))) {
                     String line;
-                    while ((line = input.readLine()) != null && out.length() < 16384) {
-                        out.append(line).append('\n');
+                    while ((line = input.readLine()) != null) {
+                        // Keep draining so a chatty child never blocks on a
+                        // full pipe after we stop remembering its output.
+                        if (out.length() < 16384) {
+                            out.append(line).append('\n');
+                        }
                     }
                 } catch (Throwable ignored) {
                 }

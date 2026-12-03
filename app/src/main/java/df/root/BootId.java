@@ -8,16 +8,26 @@ import java.nio.charset.StandardCharsets;
 /** Boot identity and monotonic uptime, readable without root or hidden APIs. */
 final class BootId {
 
+    private static volatile String cached = "";
+
     private BootId() {
     }
 
-    /** Stable for one boot, empty when unreadable. */
+    /** Stable for one boot, empty when unreadable. Cached after first read. */
     static String current() {
+        String hit = cached;
+        if (!hit.isEmpty()) {
+            return hit;
+        }
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new FileInputStream("/proc/sys/kernel/random/boot_id"),
                 StandardCharsets.UTF_8))) {
             String line = reader.readLine();
-            return line == null ? "" : line.trim();
+            String value = line == null ? "" : line.trim();
+            if (!value.isEmpty()) {
+                cached = value;
+            }
+            return value;
         } catch (Throwable t) {
             return "";
         }

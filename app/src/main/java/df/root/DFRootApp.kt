@@ -116,6 +116,7 @@ fun DFRootApp(vm: DfrootViewModel = viewModel()) {
                         onRun = vm::runChain,
                         onAutoEnabledChange = vm::setAutoEnabled,
                         onKgEnabledChange = vm::setKgEnabled,
+                        onShowOnUnlockChange = vm::setShowOnUnlock,
                         onReboot = vm::reboot,
                         onOpenManager = vm::openManager,
                         onCopySu = vm::copySuCommand,

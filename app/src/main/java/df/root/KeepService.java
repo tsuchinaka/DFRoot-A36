@@ -2,6 +2,7 @@ package df.root;
 
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -58,6 +59,8 @@ public class KeepService extends Service {
     private static final long CHAIN_MIN_GAP_MS = 60000L;
     private static final long CHAIN_REQ_DEBOUNCE_MS = 5000L;
     private static final long RETRY_GRACE_MS = 30000L;
+    private static final String PREF_SHOW_ON_UNLOCK = "show_on_unlock";
+    private static final long SHOW_THROTTLE_MS = 8000L;
 
     private static final Object GATE = new Object();
     private static final ExecutorService CHAIN = Executors.newSingleThreadExecutor(r -> {
@@ -84,7 +87,9 @@ public class KeepService extends Service {
     private static volatile boolean knownLive;
     private static volatile long lastChainRequest;
     private static volatile long lastTickAt;
+    private static volatile long lastShowAt;
     private static Thread worker;
+    private static volatile boolean channelReady;
     private volatile boolean notifRooted;
 
     static void start(Context ctx) {
@@ -118,6 +123,61 @@ public class KeepService extends Service {
 
     private static boolean shouldKeep(Context ctx) {
         return knownLive || BootReceiver.isAutoEnabled(ctx);
+    }
+
+    static boolean isShowOnUnlock(Context ctx) {
+        try {
+            return ctx.getSharedPreferences("dfroot", MODE_PRIVATE)
+                    .getBoolean(PREF_SHOW_ON_UNLOCK, true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    static void setShowOnUnlock(Context ctx, boolean enabled) {
+        try {
+            ctx.getSharedPreferences("dfroot", MODE_PRIVATE).edit()
+                    .putBoolean(PREF_SHOW_ON_UNLOCK, enabled)
+                    .apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Bring DFRoot to the front when the operator unlocks or wakes the phone.
+     * The root supervisor grants SYSTEM_ALERT_WINDOW, which is the Android 10+
+     * exemption that lets a background app start an activity. A throttle and
+     * the activity's own visible flag stop it from fighting the operator.
+     */
+    static void maybeShowUi(Context ctx, String action) {
+        if (!isShowOnUnlock(ctx) || MainActivity.isVisible()) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastShowAt < SHOW_THROTTLE_MS) {
+            return;
+        }
+        if (Intent.ACTION_SCREEN_ON.equals(action)) {
+            try {
+                KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+                if (km != null && km.isKeyguardLocked()) {
+                    return;
+                }
+            } catch (Throwable t) {
+                return;
+            }
+        } else if (!Intent.ACTION_USER_PRESENT.equals(action)) {
+            return;
+        }
+        lastShowAt = now;
+        Intent launch = new Intent(ctx, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        try {
+            ctx.startActivity(launch);
+            Log.i(TAG, "ui: opened on " + action);
+        } catch (Throwable t) {
+            Log.w(TAG, "ui: launch blocked: " + t);
+        }
     }
 
     /**
@@ -373,11 +433,12 @@ public class KeepService extends Service {
     private void promote(boolean rooted) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (nm != null) {
+            if (nm != null && !channelReady) {
                 NotificationChannel ch = new NotificationChannel(
                         CHANNEL, getString(R.string.keep_channel), NotificationManager.IMPORTANCE_LOW);
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
+                channelReady = true;
             }
             Notification n = new Notification.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.ic_launcher_monochrome)
@@ -402,6 +463,7 @@ public class KeepService extends Service {
     private final android.content.BroadcastReceiver pokeReceiver = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            maybeShowUi(context, intent == null ? null : intent.getAction());
             poke();
         }
     };

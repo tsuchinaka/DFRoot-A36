@@ -67,6 +67,7 @@ fun HomeScreen(
     onRun: () -> Unit,
     onAutoEnabledChange: (Boolean) -> Unit,
     onKgEnabledChange: (Boolean) -> Unit,
+    onShowOnUnlockChange: (Boolean) -> Unit,
     onReboot: () -> Unit,
     onOpenManager: () -> Unit,
     onCopySu: () -> Unit,
@@ -427,6 +428,16 @@ fun HomeScreen(
                     subtitle = kgSubtitle(state),
                     checked = state.kgEnabled,
                     onCheckedChange = onKgEnabledChange,
+                )
+                HorizontalDivider(
+                    color = colors.outlineVariant,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+                ToggleRow(
+                    title = stringResource(R.string.show_on_unlock_row),
+                    subtitle = stringResource(R.string.show_on_unlock_note),
+                    checked = state.showOnUnlock,
+                    onCheckedChange = onShowOnUnlockChange,
                 )
             }
         }

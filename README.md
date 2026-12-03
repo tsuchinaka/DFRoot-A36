@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.4.1-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.4.1-adb)
+Current release: [`v4.5.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.0-adb)
 - APK: `dfroot.apk`
-- Version: `4.4.1-adb` (`versionCode 38`), arm64 only
-- SHA-256: `496c6e16aaed66553c04fe3a080bc1182aa3b674c3c15867498c66c11afc34e3`
+- Version: `4.5.0-adb` (`versionCode 39`), arm64 only
+- SHA-256: `9ccab2720ac65d8bde76d9d1514b45eadc51911b9245218cd0580df4fe0fa9f7`
 - Signed with the v4.0 key, so it updates in place
 - CI build/tests passed; this revision was not tested on hardware
 
@@ -55,6 +55,25 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.0
+
+- The native patch path keeps one `crash_dump64`/splicehelper process alive for
+  the whole vendor pass instead of forking and exec'ing the helper twice per
+  4 KB chunk. Reads, page-cache splices and verification share three pipes
+  (commands in, payload out, status out). The one-shot protocol remains for
+  compatibility, but the chain uses the daemon.
+- `DfrootViewModel` batches log lines, state writes and file appends on a
+  dedicated writer thread, so a running exploit no longer recomposes the UI or
+  opens the log file once per line.
+- `BootId` is cached per process, `Probes.prop` uses `SystemProperties.get`
+  instead of forking `getprop` when the hidden API is available, `runAndRead`
+  keeps draining a chatty child after its output cap, and the supervisor no
+  longer rewrites unchanged boot scripts.
+- New **Open on unlock** option: DFRoot comes to the front on unlock or on a
+  screen wake when the keyguard is already open. The root supervisor grants
+  `SYSTEM_ALERT_WINDOW` so the activity start is exempt from the Android 10+
+  background-start restriction.
 
 ## What changed in 4.4.1
 
