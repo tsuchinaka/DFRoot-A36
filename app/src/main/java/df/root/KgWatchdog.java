@@ -135,6 +135,13 @@ final class KgWatchdog {
         Log.i(TAG, "kg: sim absent (" + reason + "), forcing unlock ("
                 + TextParse.kgStateName(state) + ")");
         Runner.KgResult result = Runner.applyKgOnly(ctx, msg -> Log.i(TAG, msg.trim()));
+        if (!result.broadcast) {
+            // Active (2) does not become Completed by calling unlockScreen;
+            // the TA treats it as a no-op. Neutralize the client's SIM policy
+            // instead: MANUAL_UNLOCK sets simPolicyUnlock=true so u.c(false)
+            // returns before it can lock on the missing tray.
+            Log.i(TAG, "kg: sim force client unlock " + KgBroadcast.apply(ctx).trim());
+        }
         if (result.unlockErr == 513 || result.unlockErr == 519) {
             sp.edit().putString("kg_blocked_boot", boot).apply();
             Log.w(TAG, "kg: parked until reboot (" + result.unlockErr + ")");

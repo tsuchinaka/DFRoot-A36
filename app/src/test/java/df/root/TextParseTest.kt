@@ -34,11 +34,16 @@ class TextParseTest {
     }
 
     @Test
-    fun simAbsentAcceptsOnlyAbsent() {
+    fun simAbsentTracksLoadedSlots() {
         assertTrue(TextParse.simAbsent("ABSENT"))
         assertTrue(TextParse.simAbsent(" absent "))
+        assertTrue(TextParse.simAbsent("ABSENT,ABSENT"))
+        assertTrue(TextParse.simAbsent("NOT_READY,ABSENT"))
+        assertTrue(TextParse.simAbsent("CARD_IO_ERROR"))
         assertFalse(TextParse.simAbsent("LOADED"))
-        assertFalse(TextParse.simAbsent("LOCKED"))
+        assertFalse(TextParse.simAbsent("LOADED,ABSENT"))
+        assertFalse(TextParse.simAbsent("READY,ABSENT"))
+        assertFalse(TextParse.simAbsent("PRESENT"))
         assertFalse(TextParse.simAbsent(""))
         assertFalse(TextParse.simAbsent(null))
     }

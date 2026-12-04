@@ -478,7 +478,8 @@ public class KeepService extends Service {
             if (!TextParse.simAbsent(intent.getStringExtra("ss"))) {
                 return;
             }
-            Log.i(TAG, "kg: sim absent broadcast");
+            Log.i(TAG, "kg: sim absent broadcast, "
+                    + KgBroadcast.apply(getApplicationContext()).trim());
             requestKg(getApplicationContext(), "sim-absent");
         }
     };

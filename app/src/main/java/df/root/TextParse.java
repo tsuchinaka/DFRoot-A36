@@ -61,9 +61,33 @@ final class TextParse {
         }
     }
 
-    /** gsm.sim.state is ABSENT only when no card is present in that slot. */
+    /**
+     * True when no slot reports a loaded or ready card. gsm.sim.state is a
+     * comma-separated list on dual-SIM devices: "LOADED,ABSENT" still has a
+     * usable SIM, while "ABSENT,ABSENT" or "NOT_READY,ABSENT" does not.
+     */
     static boolean simAbsent(String value) {
-        return value != null && "ABSENT".equalsIgnoreCase(value.trim());
+        if (value == null) {
+            return false;
+        }
+        String v = value.trim();
+        if (v.isEmpty()) {
+            return false;
+        }
+        boolean sawSlot = false;
+        for (String raw : v.split(",")) {
+            String part = raw.trim();
+            if (part.isEmpty()) {
+                continue;
+            }
+            sawSlot = true;
+            if ("LOADED".equalsIgnoreCase(part)
+                    || "READY".equalsIgnoreCase(part)
+                    || "PRESENT".equalsIgnoreCase(part)) {
+                return false;
+            }
+        }
+        return sawSlot;
     }
 
     static String kgStateName(int state) {

@@ -23,6 +23,10 @@ public class SimReceiver extends BroadcastReceiver {
         if (!KgWatchdog.enabled(context)) {
             return;
         }
+        // Race the client: set simPolicyUnlock before its SimStateChangeReceiver
+        // evaluates the now-empty tray. Without this, it can lock the TA first.
+        android.util.Log.i("dfroot", "kg: sim absent, "
+                + KgBroadcast.apply(context.getApplicationContext()).trim());
         KeepService.requestKg(context.getApplicationContext(), "sim-absent");
     }
 }

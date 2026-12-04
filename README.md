@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.0-adb)
+Current release: [`v4.5.1-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.1-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.0-adb` (`versionCode 39`), arm64 only
-- SHA-256: `9ccab2720ac65d8bde76d9d1514b45eadc51911b9245218cd0580df4fe0fa9f7`
+- Version: `4.5.1-adb` (`versionCode 40`), arm64 only
+- SHA-256: `0ba4652588f74d37bff53ab459014c064c4a8e80a92f1902a69dc2fdcc9f72bd`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed locally; this revision was not tested on hardware
 
@@ -55,6 +55,21 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.1
+
+- Dual-SIM state is parsed as a list. `gsm.sim.state=LOADED,ABSENT` no longer
+  hides a missing tray, and `ABSENT,ABSENT` / `NOT_READY,ABSENT` trigger the
+  SIM force path.
+- The SIM broadcast now sends the client's `MANUAL_UNLOCK` immediately, before
+  the client's own `SimStateChangeReceiver` can lock. That sets
+  `simPolicyUnlock=true`, so `u.c(false)` returns before applying a lock on the
+  empty tray.
+- The TA path is unchanged and still honest: `unlockScreen` from Active (2) is
+  logged as a no-op, while a Locked (3) device still goes through the helper.
+- The root supervisor re-disables the client's SIM receiver every 60 s, because
+  the client can re-enable it after a policy fetch or self-update.
+- `MANUAL_UNLOCK` sends are throttled to one per 10 s per process.
 
 ## What changed in 4.5.0
 
