@@ -9,12 +9,12 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.1-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.1-adb)
+Current release: [`v4.5.2-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.2-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.1-adb` (`versionCode 40`), arm64 only
-- SHA-256: `0ba4652588f74d37bff53ab459014c064c4a8e80a92f1902a69dc2fdcc9f72bd`
+- Version: `4.5.2-adb` (`versionCode 41`), arm64 only
+- SHA-256: `b455a7ede3992fad13c878e62dcac0ed299f7c264bdda1de5a1dc6efbb959f87`
 - Signed with the v4.0 key, so it updates in place
-- Build and unit tests passed locally; this revision was not tested on hardware
+- Build and unit tests passed locally; supervisor orphan cleanup verified on hardware
 
 ## Requirements
 
@@ -55,6 +55,17 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.2
+
+- A new supervisor reaps every other `dfroot-sup-<v>.sh` process at startup
+  (TERM, then KILL after 2 s), heartbeat children included. `sup.pid` only ever
+  named the newest pid, so each app upgrade left the previous supervisor
+  orphaned to init until reboot — up to nine loops publishing, policing and
+  relaunching scripts, and racing on the shared heartbeat tmp file.
+- Orphan cleanup verified on hardware: stale supervisors v22–v39 terminated,
+  only the current supervisor remains, and the heartbeat `mv` spam in
+  `sup.log` stops.
 
 ## What changed in 4.5.1
 
