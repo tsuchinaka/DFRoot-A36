@@ -552,7 +552,8 @@ final class Runner {
         return flat.length() > 120 ? flat.substring(0, 120) + "..." : flat;
     }
 
-    private static String runAndRead(long timeoutSeconds, String... argv) {
+    /** Package-private: KeepService's unlock gate reads the top activity. */
+    static String runAndRead(long timeoutSeconds, String... argv) {
         Process process = null;
         try {
             process = new ProcessBuilder(argv).redirectErrorStream(true).start();

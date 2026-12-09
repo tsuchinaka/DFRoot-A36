@@ -28,6 +28,9 @@ import androidx.core.content.ContextCompat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 
 /**
  * Owns the keep-alive and the auto-root retries.
@@ -61,6 +64,8 @@ public class KeepService extends Service {
     private static final long RETRY_GRACE_MS = 30000L;
     private static final String PREF_SHOW_ON_UNLOCK = "show_on_unlock";
     private static final long SHOW_THROTTLE_MS = 8000L;
+    private static final String UI_VISIBLE = "ui-visible";
+    private static final long UI_VISIBLE_FRESH_MS = 10000L;
 
     private static final Object GATE = new Object();
     private static final ExecutorService CHAIN = Executors.newSingleThreadExecutor(r -> {
@@ -146,11 +151,18 @@ public class KeepService extends Service {
     /**
      * Bring DFRoot to the front when the operator unlocks or wakes the phone.
      * The root supervisor grants SYSTEM_ALERT_WINDOW, which is the Android 10+
-     * exemption that lets a background app start an activity. A throttle and
-     * the activity's own visible flag stop it from fighting the operator.
+     * exemption that lets a background app start an activity.
+     *
+     * Two guards keep it from jumping into the operator's face:
+     * - a cross-process visibility marker written by MainActivity, because
+     *   this service lives in :chain and a static flag never crosses the
+     *   process boundary;
+     * - a top-activity check: the launch only happens when the resolved home
+     *   launcher is actually in front, so waking into another app (a
+     *   notification, a game, a video) never yanks DFRoot over it.
      */
     static void maybeShowUi(Context ctx, String action) {
-        if (!isShowOnUnlock(ctx) || MainActivity.isVisible()) {
+        if (!isShowOnUnlock(ctx) || uiVisibleMarkerFresh(ctx)) {
             return;
         }
         long now = SystemClock.elapsedRealtime();
@@ -169,6 +181,10 @@ public class KeepService extends Service {
         } else if (!Intent.ACTION_USER_PRESENT.equals(action)) {
             return;
         }
+        if (!topIsHome(ctx)) {
+            Log.d(TAG, "ui: skip " + action + ", top is not home");
+            return;
+        }
         lastShowAt = now;
         Intent launch = new Intent(ctx, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -178,6 +194,77 @@ public class KeepService extends Service {
         } catch (Throwable t) {
             Log.w(TAG, "ui: launch blocked: " + t);
         }
+    }
+
+    /** Called by MainActivity in the main process; read here in :chain. */
+    static void setUiVisible(Context ctx, boolean visible) {
+        try {
+            File f = new File(
+                    ctx.createDeviceProtectedStorageContext().getFilesDir(), UI_VISIBLE);
+            if (visible) {
+                FileOutputStream out = new FileOutputStream(f, false);
+                try {
+                    out.write(Long.toString(SystemClock.elapsedRealtime())
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } finally {
+                    out.close();
+                }
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static boolean uiVisibleMarkerFresh(Context ctx) {
+        try {
+            File f = new File(
+                    ctx.createDeviceProtectedStorageContext().getFilesDir(), UI_VISIBLE);
+            if (!f.isFile()) {
+                return false;
+            }
+            FileInputStream in = new FileInputStream(f);
+            byte[] buf = new byte[32];
+            int n;
+            try {
+                n = in.read(buf);
+            } finally {
+                in.close();
+            }
+            if (n <= 0) {
+                return false;
+            }
+            long ts = Long.parseLong(new String(buf, 0, n,
+                    java.nio.charset.StandardCharsets.UTF_8).trim());
+            return SystemClock.elapsedRealtime() - ts < UI_VISIBLE_FRESH_MS;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** True only when the resolved home launcher is the top resumed activity. */
+    private static boolean topIsHome(Context ctx) {
+        String home = null;
+        try {
+            android.content.pm.ResolveInfo ri = ctx.getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
+            if (ri != null && ri.activityInfo != null) {
+                home = ri.activityInfo.packageName;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (home == null) {
+            return false;
+        }
+        String out = Runner.runAndRead(5, "su", "-c",
+                "dumpsys activity activities 2>/dev/null"
+                        + " | grep -m1 -E 'topResumedActivity|ResumedActivity'");
+        if (out == null) {
+            // Root is dead or busy; do not guess, do not jumpscare.
+            return false;
+        }
+        return out.contains(" u0 " + home + "/");
     }
 
     /**

@@ -9,12 +9,12 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.3-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.3-adb)
+Current release: [`v4.5.4-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.4-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.3-adb` (`versionCode 42`), arm64 only
-- SHA-256: `08f0e4ce17be70af82d2166067b36bda35a75b2030ab615145b3a7265e1a37f6`
+- Version: `4.5.4-adb` (`versionCode 43`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
-- Build and unit tests passed locally; QS expansion cleanup verified on hardware
+- Build and unit tests passed locally; unlock gate verified on hardware
 
 ## Requirements
 
@@ -55,6 +55,16 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.4
+
+- The "Open on unlock" launcher no longer jumps into the operator's face.
+  Two guards: a device-protected visibility marker written by MainActivity
+  (the old static flag never crossed the main/:chain process boundary, so the
+  service re-launched over its own UI), and a top-activity check that only
+  launches when the resolved home launcher is actually in front. Waking into
+  another app — a notification, a game, a video — never yanks DFRoot over it.
+- If root is dead or busy, the gate skips instead of guessing.
 
 ## What changed in 4.5.3
 
