@@ -447,15 +447,19 @@ final class Runner {
         // client-side flag is the real neutralizer. The broadcast is async:
         // if the client file is readable and simPolicyUnlock is still false,
         // rewrite it directly instead of waiting for the client worker.
+        String clientLockState = "";
         if (state == 2 && res.unlockErr == 0) {
             String xml = KgPolicy.xml(ctx);
-            if (!xml.isEmpty()) {
+            if (xml.isEmpty()) {
+                reporter.report("[kg] client prefs unreadable via su\n");
+            } else {
                 if (TextParse.simPolicyUnlocked(xml)) {
                     res.policyUnlocked = true;
                 } else if (KgPolicy.setPolicyUnlocked(ctx)) {
                     res.policyUnlocked = true;
                     reporter.report("[kg] simPolicyUnlock rewritten in client prefs\n");
                 }
+                clientLockState = TextParse.simLockState(xml);
             }
         }
 
@@ -473,19 +477,17 @@ final class Runner {
             }
         }
 
-        // The client caches the unlock result in lastLockStatusLog; reading it
-        // back is the only way to tell a confirmed client-side unlock from a
+        // lastLockStatusLog is the client's own cached unlock result; it is
+        // the only way to tell a confirmed client-side unlock from a
         // MANUAL_UNLOCK broadcast that raced the client's worker.
-        String clientLockState = KgPolicy.lockState(ctx);
-        if (!clientLockState.isEmpty()) {
-            reporter.report("[kg] client lockstate=" + clientLockState + "\n");
-        }
         reporter.report("[kg] pre=" + TextParse.kgStateName(res.pre)
                 + " unlock=" + res.unlock
                 + " err=" + kgError(res.unlockErr)
                 + " post=" + TextParse.kgStateName(state)
                 + " prop=" + (prop == null || prop.trim().isEmpty() ? "?" : prop.trim())
-                + " service=" + (serviceOk ? "ok" : "fail") + "\n");
+                + " service=" + (serviceOk ? "ok" : "fail")
+                + " flag=" + res.policyUnlocked
+                + " client=" + (clientLockState.isEmpty() ? "?" : clientLockState) + "\n");
         return res;
     }
 
