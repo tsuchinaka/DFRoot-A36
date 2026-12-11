@@ -463,11 +463,11 @@ final class Runner {
         // simPolicyUnlock=true against every client policy reapplication.
         if (state == 2 && !res.policyUnlocked
                 && (res.broadcast || TextParse.simPolicyUnlocked(KgPolicy.xml(ctx)))) {
-            String out = Runner.suScript(30L,
+            String killOut = Runner.suScript(30L,
                     "am force-stop com.samsung.android.kgclient >/dev/null 2>&1\n"
                             + "sleep 1\n"
                             + "pidof com.samsung.android.kgclient || true");
-            if (out != null) {
+            if (killOut != null) {
                 reporter.report("[kg] killed kgclient to apply policy-unlocked state\n");
                 res.policyUnlocked = true;
             }
