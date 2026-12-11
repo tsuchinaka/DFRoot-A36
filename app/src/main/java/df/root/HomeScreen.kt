@@ -3,6 +3,9 @@
 package df.root
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,13 +24,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -50,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -93,10 +108,18 @@ fun HomeScreen(
     }
 
     val tone = when {
+        state.running -> colors.primary
         !state.targetOk || chain.needsReboot() -> status.bad
         chain.noAllowlist() || chain.stalled() -> status.warn
         state.rootLive -> status.ok
         else -> colors.onSurface
+    }
+    val heroContainer = when {
+        state.running -> colors.primaryContainer
+        !state.targetOk || chain.needsReboot() -> status.badContainer
+        chain.noAllowlist() || chain.stalled() -> status.warnContainer
+        state.rootLive -> status.okContainer
+        else -> colors.surfaceContainerHigh
     }
     val title = when {
         !state.targetOk -> stringResource(R.string.home_big_unsupported)
@@ -124,269 +147,83 @@ fun HomeScreen(
         !state.suProbed -> stringResource(R.string.root_checking)
         else -> stringResource(R.string.root_inactive)
     }
+    val pillRes = when {
+        !state.targetOk -> R.string.pill_unsupported
+        state.running -> R.string.pill_running
+        chain.needsReboot() -> R.string.pill_reboot
+        chain.noAllowlist() -> R.string.pill_no_allowlist
+        state.rootLive -> R.string.pill_live
+        chain.hasRun() || state.chainRan -> R.string.pill_installed
+        else -> R.string.pill_idle
+    }
+    val runLabel = stringResource(
+        when {
+            state.running -> R.string.action_running
+            state.rootLive -> R.string.action_reroot
+            state.chainRan -> R.string.action_jailbreak_again
+            else -> R.string.action_jailbreak
+        },
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Dot(tone)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.section_status),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = tone,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (state.running) {
-            item {
-                Surface(
-                    color = colors.surfaceContainerHigh,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = state.phase.ifEmpty { stringResource(R.string.action_running) },
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${elapsed / 1000L}s",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = colors.primary,
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
+            HeroCard(
+                title = title,
+                subtitle = subtitle,
+                tone = tone,
+                container = heroContainer,
+                pill = stringResource(pillRes),
+                running = state.running,
+                phase = state.phase,
+                elapsedMs = elapsed,
+                runLabel = runLabel,
+                runEnabled = !state.running && state.targetOk,
+                deviceModel = state.deviceModel,
+                onRun = onRun,
+            )
         }
 
         item {
-            Button(
-                onClick = onRun,
-                enabled = !state.running && state.targetOk,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp),
-                shape = RoundedCornerShape(22.dp),
+            SectionCard(
+                icon = Icons.Rounded.Timeline,
+                title = stringResource(R.string.section_chain),
+                iconContainer = colors.tertiaryContainer,
+                iconTint = colors.onTertiaryContainer,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = stringResource(
-                        when {
-                            state.running -> R.string.action_running
-                            state.rootLive -> R.string.action_reroot
-                            state.chainRan -> R.string.action_jailbreak_again
-                            else -> R.string.action_jailbreak
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
+                ChainContent(
+                    state = state,
+                    status = status,
+                    colors = colors,
+                    retryIn = retryIn,
+                    onReboot = { confirmReboot = true },
+                    onOpenManager = onOpenManager,
+                    onCopySu = onCopySu,
                 )
             }
         }
 
         item {
-            SectionCard(stringResource(R.string.section_chain)) {
-                when {
-                    chain.needsReboot() -> {
-                        StatusLine(
-                            text = stringResource(R.string.chain_needs_reboot_title),
-                            color = status.bad,
-                        )
-                        Text(
-                            text = stringResource(R.string.chain_needs_reboot_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        ActionRow {
-                            OutlinedButton(onClick = { confirmReboot = true }) {
-                                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.action_reboot))
-                            }
-                        }
-                    }
-
-                    chain.noAllowlist() -> {
-                        StatusLine(
-                            text = stringResource(R.string.chain_no_allowlist_title),
-                            color = status.warn,
-                        )
-                        Text(
-                            text = stringResource(R.string.chain_no_allowlist_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        ActionRow {
-                            Button(onClick = onOpenManager) {
-                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.action_open_manager))
-                            }
-                            OutlinedButton(onClick = onCopySu) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.action_copy_su))
-                            }
-                        }
-                    }
-
-                    else -> {
-                        StatusLine(
-                            text = if (state.rootLive) {
-                                stringResource(R.string.root_live)
-                            } else if (state.chainRan) {
-                                stringResource(R.string.home_big_installed)
-                            } else {
-                                stringResource(R.string.root_inactive)
-                            },
-                            color = if (state.rootLive) status.ok else colors.onSurfaceVariant,
-                        )
-                        if (retryIn > 0) {
-                            Caption(stringResource(R.string.chain_retry_in, formatRetry(retryIn)))
-                        } else if (chain.fails == 0 && !chain.hasRun()) {
-                            Caption(stringResource(R.string.chain_waiting))
-                        }
-                        if (chain.fails > 0) {
-                            Caption(stringResource(R.string.chain_fails, chain.fails))
-                        }
-                        if (chain.stalled()) {
-                            Caption(
-                                text = stringResource(R.string.chain_backed_off),
-                                color = status.warn,
-                            )
-                        }
-                    }
-                }
-
-                if (chain.hasRun()) {
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = colors.outlineVariant)
-                    Spacer(Modifier.height(10.dp))
-                    FactRow(
-                        label = stringResource(R.string.last_pass_title),
-                        value = stringResource(
-                            R.string.last_pass_value,
-                            chain.lastRc,
-                            (chain.lastMs / 1000L).coerceAtLeast(0L),
-                            shortAction(chain.lastAct),
-                        ),
-                    )
-                } else if (state.lastPass.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Caption(state.lastPass, monospace = true)
-                }
+            SectionCard(
+                icon = Icons.Rounded.VerifiedUser,
+                title = stringResource(R.string.section_root_side),
+                iconContainer = colors.secondaryContainer,
+                iconTint = colors.onSecondaryContainer,
+            ) {
+                RootSideContent(state, status, colors, onRepairRootSide)
             }
         }
 
         item {
-            SectionCard(stringResource(R.string.section_root_side)) {
-                val side = state.rootSide
-                if (!side.any()) {
-                    Text(
-                        text = stringResource(R.string.root_side_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                } else {
-                    val known = side.published
-                    if (!known) {
-                        Caption(stringResource(R.string.root_side_unpublished))
-                        if (state.rootLive) {
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedButton(onClick = onRepairRootSide) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.root_side_repair))
-                            }
-                        }
-                    }
-                    DotRow(
-                        label = stringResource(R.string.root_side_heartbeat),
-                        value = when {
-                            !known -> stringResource(R.string.state_unknown)
-                            side.heartbeatFresh -> stringResource(R.string.state_fresh, side.heartbeatAgeSec)
-                            else -> stringResource(R.string.state_stale)
-                        },
-                        ok = if (known) side.heartbeatFresh else null,
-                    )
-                    DotRow(
-                        label = stringResource(R.string.root_side_supervisor),
-                        value = if (!known) {
-                            stringResource(R.string.state_unknown)
-                        } else {
-                            stringResource(if (side.supervisorAlive) R.string.state_running else R.string.state_absent)
-                        },
-                        ok = if (known) side.supervisorAlive else null,
-                    )
-                    DotRow(
-                        label = stringResource(R.string.root_side_watchdog),
-                        value = if (!known) {
-                            stringResource(R.string.state_unknown)
-                        } else {
-                            stringResource(if (side.watchdogAlive) R.string.state_running else R.string.state_absent)
-                        },
-                        ok = if (known) side.watchdogAlive else null,
-                    )
-                    DotRow(
-                        label = stringResource(R.string.root_side_module),
-                        value = if (!known) {
-                            stringResource(R.string.state_unknown)
-                        } else {
-                            stringResource(if (side.moduleLoaded) R.string.state_loaded else R.string.state_absent)
-                        },
-                        ok = if (known) side.moduleLoaded else null,
-                    )
-                    DotRow(
-                        label = stringResource(R.string.root_side_mutex),
-                        value = stringResource(if (side.mutexHeld) R.string.state_held else R.string.state_absent),
-                        ok = !side.mutexHeld || side.supervisorAlive,
-                    )
-                    DotRow(
-                        label = stringResource(R.string.root_side_scripts),
-                        value = if (!known) {
-                            stringResource(R.string.state_unknown)
-                        } else {
-                            stringResource(if (side.scriptsInstalled) R.string.state_installed else R.string.state_missing)
-                        },
-                        ok = if (known) side.scriptsInstalled else null,
-                    )
-                }
-            }
-        }
-
-        item {
-            SectionCard(stringResource(R.string.section_device)) {
+            SectionCard(
+                icon = Icons.Rounded.PhoneAndroid,
+                title = stringResource(R.string.section_device),
+                iconContainer = colors.primaryContainer,
+                iconTint = colors.onPrimaryContainer,
+            ) {
                 FactRow(
                     stringResource(R.string.stat_kernel),
                     compactKernel(state.kernelVersion).ifEmpty { "—" },
@@ -412,8 +249,14 @@ fun HomeScreen(
         }
 
         item {
-            SectionCard(stringResource(R.string.section_options)) {
+            SectionCard(
+                icon = Icons.Rounded.Tune,
+                title = stringResource(R.string.section_options),
+                iconContainer = colors.tertiaryContainer,
+                iconTint = colors.onTertiaryContainer,
+            ) {
                 ToggleRow(
+                    icon = Icons.Rounded.Autorenew,
                     title = stringResource(R.string.action_auto_root),
                     subtitle = stringResource(R.string.home_auto_note),
                     checked = state.autoEnabled,
@@ -421,9 +264,10 @@ fun HomeScreen(
                 )
                 HorizontalDivider(
                     color = colors.outlineVariant,
-                    modifier = Modifier.padding(vertical = 10.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
                 ToggleRow(
+                    icon = Icons.Rounded.Lock,
                     title = stringResource(R.string.kg_row),
                     subtitle = kgSubtitle(state),
                     checked = state.kgEnabled,
@@ -431,9 +275,10 @@ fun HomeScreen(
                 )
                 HorizontalDivider(
                     color = colors.outlineVariant,
-                    modifier = Modifier.padding(vertical = 10.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
                 ToggleRow(
+                    icon = Icons.Rounded.Visibility,
                     title = stringResource(R.string.show_on_unlock_row),
                     subtitle = stringResource(R.string.show_on_unlock_note),
                     checked = state.showOnUnlock,
@@ -466,78 +311,417 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SectionCard(
+private fun HeroCard(
     title: String,
+    subtitle: String,
+    tone: Color,
+    container: Color,
+    pill: String,
+    running: Boolean,
+    phase: String,
+    elapsedMs: Long,
+    runLabel: String,
+    runEnabled: Boolean,
+    deviceModel: String,
+    onRun: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val animatedTone by animateColorAsState(tone, label = "heroTone")
+    Surface(
+        color = container,
+        contentColor = colors.onSurface,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusPill(pill, tone, colors.surface)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = ("DFROOT" + if (deviceModel.isNotEmpty()) " · $deviceModel" else "")
+                        .uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = title,
+                style = if (title.length > 16) {
+                    MaterialTheme.typography.headlineLarge
+                } else {
+                    MaterialTheme.typography.displaySmall
+                },
+                color = animatedTone,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+            )
+            AnimatedVisibility(visible = running) {
+                Column(Modifier.padding(top = 14.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = phase.ifEmpty { stringResource(R.string.action_running) },
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${elapsedMs / 1000L}s",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.primary,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearWavyProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = colors.primary,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onRun,
+                enabled = runEnabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Box(
+                    modifier = Modifier.size(28.dp).background(colors.onPrimary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = colors.primary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(runLabel, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChainContent(
+    state: DfrootState,
+    status: StatusColors,
+    colors: androidx.compose.material3.ColorScheme,
+    retryIn: Long,
+    onReboot: () -> Unit,
+    onOpenManager: () -> Unit,
+    onCopySu: () -> Unit,
+) {
+    val chain = state.chain
+    val pill = when {
+        chain.needsReboot() -> stringResource(R.string.pill_reboot) to status.bad
+        chain.noAllowlist() -> stringResource(R.string.pill_no_allowlist) to status.warn
+        state.rootLive -> stringResource(R.string.pill_live) to status.ok
+        chain.hasRun() || state.chainRan -> stringResource(R.string.pill_installed) to colors.onSurfaceVariant
+        else -> stringResource(R.string.pill_idle) to colors.onSurfaceVariant
+    }
+    StatusPill(pill.first, pill.second, colors.surfaceContainerHigh)
+    Spacer(Modifier.height(10.dp))
+    when {
+        chain.needsReboot() -> {
+            Text(
+                text = stringResource(R.string.chain_needs_reboot_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onReboot) {
+                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_reboot))
+            }
+        }
+        chain.noAllowlist() -> {
+            Text(
+                text = stringResource(R.string.chain_no_allowlist_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            ActionRow {
+                Button(onClick = onOpenManager) {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_open_manager))
+                }
+                OutlinedButton(onClick = onCopySu) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_copy_su))
+                }
+            }
+        }
+        else -> {
+            if (retryIn > 0) {
+                InfoRow(
+                    icon = Icons.Rounded.Schedule,
+                    text = stringResource(R.string.chain_retry_in, formatRetry(retryIn)),
+                )
+            } else if (chain.fails == 0 && !chain.hasRun()) {
+                Caption(stringResource(R.string.chain_waiting))
+            }
+            if (chain.fails > 0) {
+                Caption(stringResource(R.string.chain_fails, chain.fails), color = status.warn)
+            }
+            if (chain.stalled()) {
+                Caption(stringResource(R.string.chain_backed_off), color = status.warn)
+            }
+        }
+    }
+    if (chain.hasRun()) {
+        HorizontalDivider(
+            color = colors.outlineVariant,
+            modifier = Modifier.padding(vertical = 10.dp),
+        )
+        FactRow(
+            label = stringResource(R.string.last_pass_title),
+            value = stringResource(
+                R.string.last_pass_value,
+                chain.lastRc,
+                (chain.lastMs / 1000L).coerceAtLeast(0L),
+                shortAction(chain.lastAct),
+            ),
+        )
+    } else if (state.lastPass.isNotEmpty()) {
+        Spacer(Modifier.height(10.dp))
+        Caption(state.lastPass, monospace = true)
+    }
+}
+
+@Composable
+private fun RootSideContent(
+    state: DfrootState,
+    status: StatusColors,
+    colors: androidx.compose.material3.ColorScheme,
+    onRepairRootSide: () -> Unit,
+) {
+    val side = state.rootSide
+    if (!side.any()) {
+        Text(
+            text = stringResource(R.string.root_side_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+        )
+        return
+    }
+    val known = side.published
+    if (!known) {
+        Caption(stringResource(R.string.root_side_unpublished))
+        if (state.rootLive) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onRepairRootSide) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.root_side_repair))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusTile(
+            icon = Icons.Rounded.Favorite,
+            label = stringResource(R.string.root_side_heartbeat),
+            value = when {
+                !known -> stringResource(R.string.state_unknown)
+                side.heartbeatFresh -> stringResource(R.string.state_fresh, side.heartbeatAgeSec)
+                else -> stringResource(R.string.state_stale)
+            },
+            ok = if (known) side.heartbeatFresh else null,
+            modifier = Modifier.weight(1f),
+        )
+        StatusTile(
+            icon = Icons.Rounded.Person,
+            label = stringResource(R.string.root_side_supervisor),
+            value = if (!known) stringResource(R.string.state_unknown)
+            else if (side.supervisorAlive) stringResource(R.string.state_running)
+            else stringResource(R.string.state_absent),
+            ok = if (known) side.supervisorAlive else null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusTile(
+            icon = Icons.Rounded.Visibility,
+            label = stringResource(R.string.root_side_watchdog),
+            value = if (!known) stringResource(R.string.state_unknown)
+            else if (side.watchdogAlive) stringResource(R.string.state_running)
+            else stringResource(R.string.state_absent),
+            ok = if (known) side.watchdogAlive else null,
+            modifier = Modifier.weight(1f),
+        )
+        StatusTile(
+            icon = Icons.Rounded.Memory,
+            label = stringResource(R.string.root_side_module),
+            value = if (!known) stringResource(R.string.state_unknown)
+            else if (side.moduleLoaded) stringResource(R.string.state_loaded)
+            else stringResource(R.string.state_absent),
+            ok = if (known) side.moduleLoaded else null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusTile(
+            icon = Icons.Rounded.Lock,
+            label = stringResource(R.string.root_side_mutex),
+            value = stringResource(
+                if (side.mutexHeld) R.string.state_held else R.string.state_absent,
+            ),
+            ok = !side.mutexHeld || side.supervisorAlive,
+            modifier = Modifier.weight(1f),
+        )
+        StatusTile(
+            icon = Icons.Rounded.Description,
+            label = stringResource(R.string.root_side_scripts),
+            value = when {
+                !known -> stringResource(R.string.state_unknown)
+                side.scriptsInstalled -> stringResource(R.string.state_installed)
+                else -> stringResource(R.string.state_missing)
+            },
+            ok = if (known) side.scriptsInstalled else null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StatusTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    ok: Boolean?,
+    modifier: Modifier = Modifier,
+) {
+    val status = LocalStatusColors.current
+    val colors = MaterialTheme.colorScheme
+    val container = when (ok) {
+        true -> status.okContainer
+        false -> status.badContainer
+        null -> colors.surfaceContainerHigh
+    }
+    val content = when (ok) {
+        true -> status.ok
+        false -> status.bad
+        null -> colors.onSurfaceVariant
+    }
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.heightIn(min = 86.dp),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = content)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(
+    icon: ImageVector,
+    title: String,
+    iconContainer: Color,
+    iconTint: Color,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = colors.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(36.dp).background(iconContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = iconTint,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             content()
         }
     }
 }
 
 @Composable
-private fun StatusLine(text: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Dot(color)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            color = color,
-        )
+private fun StatusPill(label: String, tone: Color, container: Color) {
+    Surface(color = container, contentColor = tone, shape = CircleShape) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Dot(tone, 7.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = tone,
+                maxLines = 1,
+            )
+        }
     }
-    Spacer(Modifier.height(6.dp))
 }
 
 @Composable
-private fun DotRow(label: String, value: String, ok: Boolean?) {
-    val status = LocalStatusColors.current
-    val color = when (ok) {
-        true -> status.ok
-        false -> status.bad
-        null -> MaterialTheme.colorScheme.outline
-    }
+private fun InfoRow(icon: ImageVector, text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Dot(color)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
-        )
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = color)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 
 @Composable
 private fun FactRow(label: String, value: String) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Text(
@@ -561,9 +745,15 @@ private fun FactRow(label: String, value: String) {
 }
 
 @Composable
-private fun Caption(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, monospace: Boolean = false) {
+private fun Caption(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    monospace: Boolean = false,
+) {
     val style = if (monospace) {
-        MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        MaterialTheme.typography.bodySmall.copy(
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        )
     } else {
         MaterialTheme.typography.bodySmall
     }
@@ -581,27 +771,36 @@ private fun ActionRow(content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
-/** Whole row is the switch: one tap target, one announcement. */
 @Composable
 private fun ToggleRow(
+    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(colors.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
             )
         }
         Spacer(Modifier.width(12.dp))

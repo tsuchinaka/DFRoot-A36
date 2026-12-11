@@ -8,6 +8,13 @@
     <string name="menu_close">Cerrar menú</string>
 
     <string name="home_big_checking">…</string>
+    <string name="pill_live">Activo</string>
+    <string name="pill_running">Ejecutando</string>
+    <string name="pill_reboot">Reiniciar</string>
+    <string name="pill_no_allowlist">Sin allowlist</string>
+    <string name="pill_installed">Instalado</string>
+    <string name="pill_idle">Inactivo</string>
+    <string name="pill_unsupported">No compatible</string>
     <string name="home_big_live">ACTIVO</string>
     <string name="home_big_idle">INACTIVO</string>
     <string name="home_big_installed">root instalado, KernelSU no responde a esta app</string>

@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.6.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.6.0-adb)
+Current release: [`v4.7.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.7.0-adb)
 - APK: `dfroot.apk`
-- Version: `4.6.0-adb` (`versionCode 49`), arm64 only
-- SHA-256: `38e332337f5fc27be51c857b594a7ad8ab05e63b09ebd6c18d492a1c2ad9ec23`
+- Version: `4.7.0-adb` (`versionCode 50`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,20 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.7.0
+
+- Home was rebuilt with Material 3 Expressive language and no gradients: a
+  large tonal hero card with the status pill, animated status color, headline
+  title and subtitle, an inline running block with wavy progress and elapsed
+  time, and a large primary action with an icon chip.
+- Sections now share an expressive header: a tonal icon coin, an uppercase
+  label, large rounded surface cards, and consistent 14 dp spacing.
+- Root side is a six-tile status grid (heartbeat, supervisor, watchdog, module,
+  mutex, scripts) with solid ok/bad containers instead of raw dot rows.
+- Chain, device and options cards were restyled with tonal containers, icon
+  rows, dividers, and larger touch targets; the existing copy/reboot/manager
+  actions and the auto/KG/open-on-unlock switches are unchanged.
 
 ## What changed in 4.6.0
 
