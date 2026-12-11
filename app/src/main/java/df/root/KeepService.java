@@ -65,7 +65,10 @@ public class KeepService extends Service {
     private static final String PREF_SHOW_ON_UNLOCK = "show_on_unlock";
     private static final long SHOW_THROTTLE_MS = 8000L;
     private static final String UI_VISIBLE = "ui-visible";
-    private static final long UI_VISIBLE_FRESH_MS = 10000L;
+    // Re-stamped by MainActivity every 20 s while it is visible, so 5 min
+    // tolerates a doze gap without ever mistaking a backgrounded UI for one
+    // still in front.
+    private static final long UI_VISIBLE_FRESH_MS = 5L * 60L * 1000L;
 
     private static final Object GATE = new Object();
     private static final ExecutorService CHAIN = Executors.newSingleThreadExecutor(r -> {
@@ -96,6 +99,7 @@ public class KeepService extends Service {
     private static Thread worker;
     private static volatile boolean channelReady;
     private volatile boolean notifRooted;
+    private android.net.ConnectivityManager.NetworkCallback netCallback;
 
     static void start(Context ctx) {
         Intent i = new Intent(ctx, KeepService.class);
@@ -505,6 +509,17 @@ public class KeepService extends Service {
             unregisterReceiver(simReceiver);
         } catch (Throwable ignored) {
         }
+        try {
+            if (netCallback != null) {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                        getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) {
+                    cm.unregisterNetworkCallback(netCallback);
+                }
+                netCallback = null;
+            }
+        } catch (Throwable ignored) {
+        }
         super.onDestroy();
     }
 
@@ -562,7 +577,17 @@ public class KeepService extends Service {
                     || !ACTION_SIM_STATE.equals(intent.getAction())) {
                 return;
             }
-            if (!TextParse.simAbsent(intent.getStringExtra("ss"))) {
+            String ss = intent.getStringExtra("ss");
+            boolean absent = TextParse.simAbsent(ss);
+            boolean wasPresent = KgWatchdog.simWasPresent(getApplicationContext());
+            KgWatchdog.rememberSim(getApplicationContext());
+            if (!absent) {
+                Log.i(TAG, "kg: sim event " + ss + ", tray present");
+                if (!wasPresent) {
+                    // Tray came back: a forced pass may still be needed and it
+                    // can now do real TA work, so do not wait for the tick.
+                    requestKg(getApplicationContext(), "sim-present");
+                }
                 return;
             }
             Log.i(TAG, "kg: sim absent broadcast, "
@@ -582,6 +607,37 @@ public class KeepService extends Service {
         try {
             IntentFilter sim = new IntentFilter(ACTION_SIM_STATE);
             registerReceiver(simReceiver, sim, Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+        }
+        registerNetwork();
+    }
+
+    /**
+     * A KG pass that failed for lack of network (-1006) should retry the moment
+     * connectivity returns, not on the next 10 minute cooldown.
+     */
+    private void registerNetwork() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                return;
+            }
+            netCallback = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(android.net.Network network) {
+                    try {
+                        int err = getSharedPreferences("dfroot", MODE_PRIVATE)
+                                .getInt("kg_last_err", 0);
+                        if (err == -1006) {
+                            Log.i(TAG, "network back, retrying kg");
+                            requestKg(getApplicationContext(), "net");
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            };
+            cm.registerDefaultNetworkCallback(netCallback);
         } catch (Throwable ignored) {
         }
     }

@@ -161,6 +161,9 @@ final class BootChain {
         if ("unsupported".equals(stageName)) {
             stageName = "";
         }
+        if (RootRecord.validateOnBoot(appCtx)) {
+            log.report("chain: dropped stale rooted record from a previous boot\n");
+        }
         if (RootRecord.rootedThisBoot(appCtx) && RootProbe.probe().live
                 && PostRoot.heartbeatHealthy()) {
             log.report("chain: root and supervisor already healthy this boot\n");

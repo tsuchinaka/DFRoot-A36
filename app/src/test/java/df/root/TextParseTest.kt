@@ -49,6 +49,29 @@ class TextParseTest {
     }
 
     @Test
+    fun simPolicyAndLockStateReadFromClientPrefs() {
+        val prefs = """
+            <map>
+              <boolean name="simPolicyUnlock" value="true" />
+              <string name="lastLockStatusLog">&#10;  &quot;state&quot;: &quot;locked&quot;,&#10;  &quot;time&quot;: 1796521093708&#10;</string>
+            </map>
+        """.trimIndent()
+        assertTrue(TextParse.simPolicyUnlocked(prefs))
+        assertEquals("locked", TextParse.simLockState(prefs))
+
+        val relocked = prefs.replace("value=\"true\"", "value=\"false\"")
+        assertFalse(TextParse.simPolicyUnlocked(relocked))
+
+        val unlocked = prefs
+            .replace("&quot;locked&quot;", "&quot;unlocked&quot;")
+        assertEquals("unlocked", TextParse.simLockState(unlocked))
+
+        assertFalse(TextParse.simPolicyUnlocked(null))
+        assertEquals("", TextParse.simLockState(null))
+        assertEquals("", TextParse.simLockState("<map/>"))
+    }
+
+    @Test
     fun enrolledCoversActiveLockedCompleted() {
         assertTrue(TextParse.enrolled(2))
         assertTrue(TextParse.enrolled(3))

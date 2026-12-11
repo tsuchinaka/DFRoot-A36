@@ -9,12 +9,12 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.4-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.4-adb)
+Current release: [`v4.5.5-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.5-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.4-adb` (`versionCode 43`), arm64 only
-- SHA-256: `9078f21fdd62acf5a342ea740f346fc47efab16f4d18d5f9833b654fcbacc1d2`
+- Version: `4.5.5-adb` (`versionCode 44`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
-- Build and unit tests passed locally; unlock gate verified on hardware
+- Build and unit tests passed locally
 
 ## Requirements
 
@@ -55,6 +55,25 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.5
+
+- KG unlock: `Locked -> Active` counts as a confirmed service unlock, and
+  `MANUAL_UNLOCK` cleanup also runs on a still-Active TA, where the service
+  call is a no-op but the client-side `simPolicyUnlock` flag is the real
+  neutralizer. The result line now also prints the client's own lock state.
+- KG flag verification: `KgPolicy` reads and, when needed, rewrites
+  `simPolicyUnlock` in the kgclient prefs, so DFRoot can confirm the async
+  MANUAL_UNLOCK actually landed instead of assuming it.
+- SIM events: `SIM_STATE_CHANGED` is logged on every state, a reinserted tray
+  triggers a pass immediately (not on the next tick), and the supervisor
+  rewrites `simPolicyUnlock` when a policy fetch clears it while the TA is
+  Active.
+- Stability: a stale `rooted-at` record from a previous boot is dropped at
+  boot-chain start; the UI-visible marker is re-stamped every 20 s and stays
+  fresh for 5 minutes; a network callback retries the KG pass as soon as
+  connectivity returns after a `-1006`; `stageAsset` retries the rename after
+  deleting the stale target.
 
 ## What changed in 4.5.4
 

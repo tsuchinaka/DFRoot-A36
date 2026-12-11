@@ -54,6 +54,33 @@ final class RootRecord {
         }
     }
 
+    /**
+     * Clears a record left by a previous boot so the chain does not trust a
+     * stale "already rooted" claim. Returns true when a stale record was
+     * removed, which is worth a log line in the boot chain.
+     */
+    static boolean validateOnBoot(Context context) {
+        File file = new File(storeDir(context), FILE_NAME);
+        if (!file.isFile()) {
+            return false;
+        }
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[64];
+            int read = in.read(buffer);
+            String stored = read > 0
+                    ? new String(buffer, 0, read, StandardCharsets.UTF_8).trim() : "";
+            String boot = BootId.current();
+            if (stored.isEmpty() || boot.isEmpty() || stored.equals(boot)) {
+                return false;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+        return true;
+    }
+
     private static void writeAtomic(File file, String value) {
         try {
             File parent = file.getParentFile();

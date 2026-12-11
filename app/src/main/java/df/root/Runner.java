@@ -348,6 +348,7 @@ final class Runner {
         boolean skipped;
         boolean serviceOk;
         boolean broadcast;
+        boolean policyUnlocked;
         String raw = "";
     }
 
@@ -423,15 +424,61 @@ final class Runner {
                 state = res.post >= 0 ? res.post : TextParse.kgState(prop);
             }
         }
+
         res.post = state;
         res.serviceOk = serviceOk;
 
-        boolean real = state == 4 || (state >= 0 && state != 2 && state != 3);
+        // State 4 is a completed TA. Locked->Active (3->2) is the service
+        // call doing its job. Active (2) stays Active because the TA has no
+        // offline transition to Completed: the service call still unbinds the
+        // remote lock and refreshes the property mirror, so MANUAL_UNLOCK
+        // cleanup is correct there too. Only a Locked TA that never moved is
+        // the real "no confirmed unlock" case.
+        boolean real = (state == 4 || (state >= 0 && state != 2 && state != 3))
+                || (before == 3 && state == 2);
         if (real && (res.unlockErr == 0 || res.skipped)) {
             reporter.report(KgBroadcast.apply(ctx));
             res.broadcast = true;
         } else {
             reporter.report("[kg-broadcast] skipped (no confirmed unlock)\n");
+        }
+
+        // State 2 has no offline transition to Completed on this TA, so the
+        // client-side flag is the real neutralizer. The broadcast is async:
+        // if the client file is readable and simPolicyUnlock is still false,
+        // rewrite it directly instead of waiting for the client worker.
+        if (state == 2 && res.unlockErr == 0) {
+            String xml = KgPolicy.xml(ctx);
+            if (!xml.isEmpty()) {
+                if (TextParse.simPolicyUnlocked(xml)) {
+                    res.policyUnlocked = true;
+                } else if (KgPolicy.setPolicyUnlocked(ctx)) {
+                    res.policyUnlocked = true;
+                    reporter.report("[kg] simPolicyUnlock rewritten in client prefs\n");
+                }
+            }
+        }
+
+        // Last line of defence for a still-Active TA: the supervisor keeps
+        // simPolicyUnlock=true against every client policy reapplication.
+        if (state == 2 && !res.policyUnlocked
+                && (res.broadcast || TextParse.simPolicyUnlocked(KgPolicy.xml(ctx)))) {
+            String out = Runner.suScript(30L,
+                    "am force-stop com.samsung.android.kgclient >/dev/null 2>&1\n"
+                            + "sleep 1\n"
+                            + "pidof com.samsung.android.kgclient || true");
+            if (out != null) {
+                reporter.report("[kg] killed kgclient to apply policy-unlocked state\n");
+                res.policyUnlocked = true;
+            }
+        }
+
+        // The client caches the unlock result in lastLockStatusLog; reading it
+        // back is the only way to tell a confirmed client-side unlock from a
+        // MANUAL_UNLOCK broadcast that raced the client's worker.
+        String clientLockState = KgPolicy.lockState(ctx);
+        if (!clientLockState.isEmpty()) {
+            reporter.report("[kg] client lockstate=" + clientLockState + "\n");
         }
         reporter.report("[kg] pre=" + TextParse.kgStateName(res.pre)
                 + " unlock=" + res.unlock
@@ -633,9 +680,16 @@ final class Runner {
         }
 
         if (!tmp.renameTo(dest)) {
+            // rename(2) does not replace an existing target on every
+            // filesystem Android uses. Drop the stale file and retry once;
+            // the caller re-stages on demand anyway.
             //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
-            throw new IOException("rename failed: " + dest);
+            dest.delete();
+            if (!tmp.renameTo(dest)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw new IOException("rename failed: " + dest);
+            }
         }
         if (executable) {
             //noinspection ResultOfMethodCallIgnored

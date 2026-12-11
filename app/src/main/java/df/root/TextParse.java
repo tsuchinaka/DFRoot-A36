@@ -90,6 +90,35 @@ final class TextParse {
         return sawSlot;
     }
 
+    /** The client's own last lock/unlock status, parsed from its shared prefs. */
+    static String simLockState(String xml) {
+        if (xml == null) {
+            return "";
+        }
+        int at = xml.lastIndexOf("lastLockStatusLog");
+        if (at < 0) {
+            return "";
+        }
+        int open = xml.indexOf('>', at);
+        int close = open >= 0 ? xml.indexOf('<', open + 1) : -1;
+        if (open < 0 || close <= open) {
+            return "";
+        }
+        String value = xml.substring(open + 1, close);
+        // "unlocked" contains "locked": check the longer word first.
+        if (value.contains("unlocked")) {
+            return "unlocked";
+        }
+        return value.contains("locked") ? "locked" : "";
+    }
+
+    static boolean simPolicyUnlocked(String xml) {
+        if (xml == null) {
+            return false;
+        }
+        return xml.matches("(?s).*<boolean[^>]*name=\"simPolicyUnlock\"[^>]*value=\"true\".*");
+    }
+
     static String kgStateName(int state) {
         switch (state) {
             case 0: return "Prenormal";

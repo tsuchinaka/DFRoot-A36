@@ -12,6 +12,17 @@ import androidx.appcompat.app.AppCompatActivity;
  */
 public class MainActivity extends AppCompatActivity {
 
+    private static final long RESTAMP_MS = 20000L;
+    private final android.os.Handler handler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable restamp = new Runnable() {
+        @Override
+        public void run() {
+            KeepService.setUiVisible(MainActivity.this, true);
+            handler.postDelayed(this, RESTAMP_MS);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -26,10 +37,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         KeepService.setUiVisible(this, true);
+        handler.postDelayed(restamp, RESTAMP_MS);
     }
 
     @Override
     protected void onPause() {
+        handler.removeCallbacks(restamp);
         KeepService.setUiVisible(this, false);
         super.onPause();
     }

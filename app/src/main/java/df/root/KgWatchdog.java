@@ -90,6 +90,32 @@ final class KgWatchdog {
         return TextParse.simAbsent(Probes.prop("gsm.sim.state"));
     }
 
+    private static final String PREF_SIM_LAST = "sim_last_present";
+
+    /**
+     * ForceFix with an empty tray has no TA work it can do offline, but a
+     * reinserted tray must not wait for the next keep tick to be noticed.
+     * Remember whether a SIM was present so a later event can act on the
+     * transition instead of the raw state.
+     */
+    static void rememberSim(Context ctx) {
+        try {
+            boolean present = !simAbsent();
+            ctx.getSharedPreferences("dfroot", Context.MODE_PRIVATE).edit()
+                    .putBoolean(PREF_SIM_LAST, present).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean simWasPresent(Context ctx) {
+        try {
+            return ctx.getSharedPreferences("dfroot", Context.MODE_PRIVATE)
+                    .getBoolean(PREF_SIM_LAST, false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /**
      * SIM-triggered path. It bypasses the periodic cooldown because the client
      * can lock on ABSENT before the next keep tick, but it keeps its own
@@ -175,6 +201,18 @@ final class KgWatchdog {
         Log.i(TAG, "kg: re-lock detected (" + TextParse.kgStateName(state)
                 + "), re-applying unlock");
         Runner.KgResult result = Runner.applyKgOnly(ctx, msg -> Log.i(TAG, msg.trim()));
+        // On this TA, unlockScreen from Active stays Active; the client-side
+        // flag is the real neutralizer. If the TA came back Locked, the
+        // broadcast may have raced the policy reapplication, so rewrite the
+        // pref directly when the client file is readable.
+        if (!result.broadcast) {
+            Log.i(TAG, "kg: sim force client unlock " + KgBroadcast.apply(ctx).trim());
+        }
+        if (result.post != 4 && state >= 2 && state <= 3) {
+            if (KgPolicy.setPolicyUnlocked(ctx)) {
+                Log.i(TAG, "kg: simPolicyUnlock rewritten in kgclient prefs");
+            }
+        }
         if (result.unlockErr == 513 || result.unlockErr == 519) {
             sp.edit().putString("kg_blocked_boot", boot).apply();
             Log.w(TAG, "kg: parked until reboot (" + result.unlockErr + ")");
