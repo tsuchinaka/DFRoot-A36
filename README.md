@@ -12,7 +12,7 @@ no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 Current release: [`v4.7.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.7.0-adb)
 - APK: `dfroot.apk`
 - Version: `4.7.0-adb` (`versionCode 50`), arm64 only
-- SHA-256: `PENDING`
+- SHA-256: `c91de47bdf9ee77ac1e22818c8fba7e46ca4328c45c0d7550b1d4fbb7b658e48`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
