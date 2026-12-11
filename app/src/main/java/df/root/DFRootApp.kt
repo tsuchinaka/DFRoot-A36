@@ -124,6 +124,7 @@ fun DFRootApp(vm: DfrootViewModel = viewModel()) {
                     )
 
                     Tab.Log -> LogScreen(
+                        entries = state.logEntries,
                         log = state.log,
                         onCopy = vm::copyLog,
                         onClear = vm::clearLog,

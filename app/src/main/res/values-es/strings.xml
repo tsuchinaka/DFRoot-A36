@@ -37,6 +37,12 @@
     <string name="action_auto_root">Auto-root al arrancar</string>
     <string name="already_running">Ya hay una ejecución en curso.</string>
     <string name="log_placeholder">Pulsá Jailbreak para empezar.</string>
+    <string name="log_summary">Resumen</string>
+    <string name="log_technical">Técnico</string>
+    <string name="log_events">%1$d eventos</string>
+    <string name="log_summary_title">RESUMEN</string>
+    <string name="log_running">En curso</string>
+    <string name="log_events_stages">%1$d eventos · %2$d etapas</string>
     <string name="log_count">%1$d líneas</string>
     <string name="log_copy">Copiar</string>
     <string name="log_export">Exportar</string>

@@ -28,6 +28,7 @@ import java.io.FileOutputStream
 data class DfrootState(
     val running: Boolean = false,
     val log: String = "",
+    val logEntries: List<LogEntry> = emptyList(),
     val showOnUnlock: Boolean = true,
     val suProbed: Boolean = false,
     val rootLive: Boolean = false,
@@ -76,6 +77,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
     private var lastProbe: RootProbe.Result? = null
 
     private val logLock = Any()
+    private val logParser = LogParser()
     private val pendingLog = StringBuilder()
     private var pendingPhase: String? = null
     private var flushScheduled = false
@@ -97,6 +99,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         }
         viewModelScope.launch(Dispatchers.IO) {
             val log = loadPersistedLog()
+            val entries = logParser.parseChunk(log, 0L).takeLast(LOG_ENTRY_LIMIT)
             val kg = TextParse.kgState(Probes.prop("knox.kg.state"))
             val pass = lastPassLine()
             lastPassCache = pass
@@ -107,6 +110,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
             _state.update {
                 it.copy(
                     log = log,
+                    logEntries = entries,
                     kgState = kg,
                     lastPass = pass,
                     chain = readChain(context),
@@ -421,10 +425,12 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
             pendingPhase = null
         }
         LogFiles.append(logFile, chunk.toByteArray(Charsets.UTF_8), FILE_CAP, FILE_KEEP)
+        val parsed = logParser.parseChunk(chunk, android.os.SystemClock.elapsedRealtime())
         _state.update { s ->
             var log = s.log + chunk
             if (log.length > LOG_LIMIT) log = log.substring(log.length - LOG_KEEP)
-            s.copy(log = log, phase = phase ?: s.phase)
+            val entries = (s.logEntries + parsed).takeLast(LOG_ENTRY_LIMIT)
+            s.copy(log = log, logEntries = entries, phase = phase ?: s.phase)
         }
     }
 
@@ -482,11 +488,12 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
             pendingLog.setLength(0)
             pendingPhase = null
         }
-        _state.update { it.copy(log = "") }
+        _state.update { it.copy(log = "", logEntries = emptyList()) }
         // Same single writer as the flushes: any queued append lands before
         // this truncate, so clearing cannot be undone by a late flush.
         try {
             logWriter.execute(java.lang.Runnable {
+                logParser.reset()
                 try {
                     FileOutputStream(logFile, false).close()
                 } catch (_: Throwable) {
@@ -684,6 +691,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         const val TAG = "dfroot"
         const val LOG_LIMIT = 200000
         const val LOG_KEEP = 100000
+        const val LOG_ENTRY_LIMIT = 500
         const val LOG_IMPORT_MAX = 512L * 1024L
         const val FILE_CAP = 512L * 1024L
         const val FILE_KEEP = 256L * 1024L

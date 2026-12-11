@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.9-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.9-adb)
+Current release: [`v4.6.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.6.0-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.9-adb` (`versionCode 48`), arm64 only
-- SHA-256: `cfb99e5793edd3d2f8157991f586af7e8b9c5682ea8a2b9388de9662bdc444fb`
+- Version: `4.6.0-adb` (`versionCode 49`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,20 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.6.0
+
+- The Log tab is now a human timeline by default: stages (Inicio, Preparación,
+  Exploit, Knox Guard, Limpieza, Resultado), a one-line title and detail per
+  event, a status dot, relative time, and a summary card with the last result
+  and event/stage count. Tap an event to see its original raw line.
+- A Technical/Summary chip switches back to the old monospace log for copying
+  and debugging; search, follow, copy, clear, export and diagnostics are still
+  there.
+- `LogParser` maps reporter lines to friendly entries, including the KG line
+  (`pre/post/flag/client`), SIM force, overlay, chain, stage 1/2, patch and
+  cleanup lines. Unknown lines still appear with their raw text.
+- The raw log file and the copy/export output are unchanged.
 
 ## What changed in 4.5.9
 

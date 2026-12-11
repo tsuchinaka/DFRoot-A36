@@ -43,6 +43,12 @@
     <string name="action_auto_root">Auto-jailbreak on boot</string>
     <string name="already_running">A run is already in flight.</string>
     <string name="log_placeholder">Press Jailbreak to start.</string>
+    <string name="log_summary">Summary</string>
+    <string name="log_technical">Technical</string>
+    <string name="log_events">%1$d events</string>
+    <string name="log_summary_title">SUMMARY</string>
+    <string name="log_running">In progress</string>
+    <string name="log_events_stages">%1$d events · %2$d stages</string>
     <string name="log_count">%1$d lines</string>
     <string name="log_copy">Copy</string>
     <string name="log_export">Export</string>
