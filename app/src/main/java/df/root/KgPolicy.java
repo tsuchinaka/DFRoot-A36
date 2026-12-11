@@ -26,10 +26,15 @@ final class KgPolicy {
     private KgPolicy() {
     }
 
-    /** Raw client prefs XML, or empty when su is dead or the file is missing. */
+    /**
+     * Raw client prefs XML, or empty when su is dead or the file is missing.
+     * --mount-master is mandatory: the app runs in its own per-app mount
+     * namespace, where another app's /data/data directory is not visible.
+     * Plain `su -c` inherits that namespace and reads nothing.
+     */
     static String xml(Context ctx) {
         String out = Runner.runAndReadCapped(10L, XML_CAP,
-                "su", "-c", "cat " + PREFS + " 2>/dev/null");
+                "su", "--mount-master", "-c", "cat " + PREFS + " 2>/dev/null");
         return out == null ? "" : out;
     }
 

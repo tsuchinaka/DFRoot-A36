@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.8-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.8-adb)
+Current release: [`v4.5.9-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.9-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.8-adb` (`versionCode 47`), arm64 only
-- SHA-256: `6bc210f14129bc2b1b5b5dcbb26038f8475da41025db9e97f4522d8271cb9568`
+- Version: `4.5.9-adb` (`versionCode 48`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,14 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.9
+
+- `KgPolicy` reads the client prefs through `su --mount-master`. The app has
+  its own per-app mount namespace, so plain `su -c cat` inherited that
+  namespace, could not see another app's `/data/data`, and returned empty.
+  `--mount-master` reaches the global mount namespace where the file lives.
+  This is the actual reason every previous flag check reported "unreadable".
 
 ## What changed in 4.5.8
 
