@@ -20,6 +20,7 @@
     <string name="home_big_installed">root instalado, KernelSU no responde a esta app</string>
     <string name="home_big_unsupported">NO COMPATIBLE</string>
     <string name="home_auto_note">Rootea al arrancar y al desbloquear. Reintenta si falla.</string>
+    <string name="home_last_auto_root">Último auto-root: %1$s</string>
 
     <string name="stat_kernel">Kernel</string>
     <string name="stat_device">Dispositivo</string>

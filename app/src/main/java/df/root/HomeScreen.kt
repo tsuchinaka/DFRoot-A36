@@ -392,14 +392,14 @@ private fun HeroCard(
                 shape = MaterialTheme.shapes.large,
             ) {
                 Box(
-                    modifier = Modifier.size(28.dp).background(colors.onPrimary, CircleShape),
+                    modifier = Modifier.size(28.dp).background(colors.secondaryContainer, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = colors.primary,
+                        tint = colors.onSecondaryContainer,
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -496,7 +496,9 @@ private fun ChainContent(
         )
     } else if (state.lastPass.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
-        Caption(state.lastPass, monospace = true)
+        Caption(
+            stringResource(R.string.home_last_auto_root, previousPassDetail(state.lastPass)),
+        )
     }
 }
 
@@ -840,6 +842,15 @@ private fun kgStateLabel(state: Int): String = stringResource(
         else -> R.string.kg_state_unknown
     },
 )
+
+private fun previousPassDetail(raw: String): String = when {
+    raw.startsWith("chain: total ") ->
+        raw.removePrefix("chain: total ").substringBefore(' ').replace("ms", " ms")
+    raw.startsWith("chain: rooted") -> "rooted"
+    raw.startsWith("chain: target refused") -> "target refused"
+    raw.startsWith("chain: no kernel patch") -> "no kernel patch"
+    else -> raw.removePrefix("chain: ").take(48)
+}
 
 private fun compactKernel(version: String): String {
     if (version.isEmpty()) return version

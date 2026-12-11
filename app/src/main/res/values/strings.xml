@@ -163,6 +163,7 @@
     <string name="kg_last_none">No Knox Guard pass yet</string>
 
     <string name="home_auto_note">Retries on every boot and after a root drop. The root supervisor keeps this on while root is live.</string>
+    <string name="home_last_auto_root">Last auto-root: %1$s</string>
 
     <string name="phase_starting">Starting</string>
     <string name="phase_setup">Allocating the IPsec trigger</string>
