@@ -601,6 +601,14 @@ final class Runner {
 
     /** Package-private: KeepService's unlock gate reads the top activity. */
     static String runAndRead(long timeoutSeconds, String... argv) {
+        return runAndReadCapped(timeoutSeconds, 16384, argv);
+    }
+
+    /**
+     * Same as runAndRead with an explicit output cap. KgPolicy needs a bigger
+     * one: the client prefs XML is over 16 KB and the flags live near the end.
+     */
+    static String runAndReadCapped(long timeoutSeconds, final int cap, String... argv) {
         Process process = null;
         try {
             process = new ProcessBuilder(argv).redirectErrorStream(true).start();
@@ -613,7 +621,7 @@ final class Runner {
                     while ((line = input.readLine()) != null) {
                         // Keep draining so a chatty child never blocks on a
                         // full pipe after we stop remembering its output.
-                        if (out.length() < 16384) {
+                        if (out.length() < cap) {
                             out.append(line).append('\n');
                         }
                     }

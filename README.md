@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.5.6-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.6-adb)
+Current release: [`v4.5.7-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.5.7-adb)
 - APK: `dfroot.apk`
-- Version: `4.5.6-adb` (`versionCode 45`), arm64 only
-- SHA-256: `d6f3b37805a3973c60a2610c4a9e4f3cfb48cca6d9391feff934c4852477b211`
+- Version: `4.5.7-adb` (`versionCode 46`), arm64 only
+- SHA-256: `PENDING`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,13 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.5.7
+
+- `runAndRead` gained an explicit output cap. The kgclient prefs XML is over
+  16 KB and `simPolicyUnlock` / `lastLockStatusLog` sit near the end, so the
+  default cap truncated them and every `KgPolicy` read looked empty even
+  though `su` worked. `KgPolicy` now reads with a 512 KB cap.
 
 ## What changed in 4.5.6
 

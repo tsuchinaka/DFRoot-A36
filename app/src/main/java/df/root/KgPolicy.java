@@ -20,13 +20,16 @@ final class KgPolicy {
 
     private static final String PREFS =
             "/data/data/com.samsung.android.kgclient/shared_prefs/KG_shared_pref.xml";
+    /** The prefs XML is over 16 KB and the flags sit near the end. */
+    private static final int XML_CAP = 512 * 1024;
 
     private KgPolicy() {
     }
 
     /** Raw client prefs XML, or empty when su is dead or the file is missing. */
     static String xml(Context ctx) {
-        String out = Runner.runAndRead(10L, "su", "-c", "cat " + PREFS + " 2>/dev/null");
+        String out = Runner.runAndReadCapped(10L, XML_CAP,
+                "su", "-c", "cat " + PREFS + " 2>/dev/null");
         return out == null ? "" : out;
     }
 
