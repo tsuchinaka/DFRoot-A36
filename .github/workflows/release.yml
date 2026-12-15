@@ -79,6 +79,8 @@ jobs:
           else
             ./create-keystore.sh
           fi
+      - name: Build CVE payload
+        run: ./tools/build-payload.sh
       - name: Unit tests
         run: ./gradlew :app:test --no-daemon --console=plain
       - name: Assemble release
