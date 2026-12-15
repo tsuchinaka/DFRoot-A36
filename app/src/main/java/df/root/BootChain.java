@@ -42,7 +42,7 @@ final class BootChain {
     private static final long LADDER_CAP_MS = 90000L;
     private static final long BOOT_SETTLE_MS = 180000L;
     private static final int MAX_EXPLOIT_ATTEMPTS = 2;
-    private static final long ATTEMPT_GAP_MS = 30000L;
+    private static final long ATTEMPT_GAP_MS = 5000L;
     private static final long OVERLAY_WAIT_MS = 180000L;
     private static final long USER_UNLOCK_COOLDOWN_MS = 300000L;
     private static final int GATE_MAX_PENDING = 8;

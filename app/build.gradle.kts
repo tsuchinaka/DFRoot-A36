@@ -27,8 +27,8 @@ android {
         applicationId = "df.root"
         minSdk = 33
         targetSdk = 36
-        versionCode = 57
-        versionName = "4.8.5-adb"
+        versionCode = 58
+        versionName = "4.8.6-adb"
 
         ndk {
             abiFilters += "arm64-v8a"

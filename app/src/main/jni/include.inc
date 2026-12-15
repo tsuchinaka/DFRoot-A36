@@ -251,7 +251,7 @@
 .macro create_mark filename
     mov x0, -100
     adr x1, \filename
-    movl x2, (O_CREAT|O_EXCL|O_CLOEXEC)
+    movl x2, (O_CREAT|O_TRUNC|O_CLOEXEC)
     mov x3, xzr
     mov x8, #SYS_openat
     svc 0
