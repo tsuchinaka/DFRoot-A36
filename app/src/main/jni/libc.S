@@ -16,9 +16,9 @@ lib_path:
 mod_args:
     .asciz ""
 ksud_path:
-    .asciz "/data/system/ksud"
+    .asciz "/dev/.ksud"
 ksud_staged_path:
-    .asciz "/data/system/ksud"
+    .asciz "/dev/.ksud"
 logcat_path:
     .asciz "/system/bin/logcat"
 root_path:
@@ -236,8 +236,8 @@ mod_ok:
     str  w0, [sp, 0]
     create_mark s2_fail_mark
 
-    // copy: memfd -> /data/system/ksud (bind mount source and --stage-from)
-    copy_ksud s2_dst2_path, mark_data_fail
+    // copy: memfd -> /dev/.ksud (bind mount source and --stage-from)
+    copy_ksud s2_dst_path, mark_dev_fail
     cbz  x10, drop_mutex
 
 s2_cp_src_close:
