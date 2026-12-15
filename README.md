@@ -23,8 +23,8 @@ Current release: [`v5.1.0-cve`](https://github.com/tsuchinaka/DFRoot-A36/release
 - Firmware `A366EXXSBCZG3`
 - KernelSU Manager already installed
 
-Other firmware or kernels are refused. The KO table is exact per
-Android release and kernel major.minor.
+Other firmware or kernels are refused. The GhostLock target profile is
+exact for this firmware and kernel build.
 
 ## Install
 
