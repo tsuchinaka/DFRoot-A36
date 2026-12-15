@@ -51,6 +51,8 @@ mark_unlink_ret:
     .asciz "/dev/dfmU"
 mark_write_ret:
     .asciz "/dev/dfmW"
+mark_read_ret:
+    .asciz "/dev/dfmR"
     .global libc_ksud_proc_path_off
 libc_ksud_proc_path_off:
     .int s2_ksud_proc_path - libc_data
@@ -105,6 +107,7 @@ soft_reboot_flag:
     mov  x2, #4096
     mov  x8, #SYS_read
     svc  0
+    debug mark_read_ret
     cmp  x0, #0
     beq  96f
     blt  98f
