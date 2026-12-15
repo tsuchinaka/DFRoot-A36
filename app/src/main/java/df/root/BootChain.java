@@ -385,6 +385,10 @@ final class BootChain {
         if (!"1".equals(boot)) {
             return "boot_completed=" + boot;
         }
+        String ce = Probes.prop("sys.user.0.ce_available");
+        if (!ce.isEmpty() && !"true".equalsIgnoreCase(ce) && !"1".equals(ce)) {
+            return "ce_available=" + ce;
+        }
         return null;
     }
 
