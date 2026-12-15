@@ -38,6 +38,48 @@ final class KgPolicy {
         return out == null ? "" : out;
     }
 
+    static final class UnlockState {
+        boolean readable;
+        boolean unlocked;
+        boolean rewritten;
+        String clientLockState = "";
+    }
+
+    /**
+     * Read the client prefs and force simPolicyUnlock=true in the same su
+     * round-trip. The previous flow ran cat, then a second su script that
+     * re-read the file before rewriting it.
+     */
+    static UnlockState ensureUnlocked(Context ctx) {
+        UnlockState out = new UnlockState();
+        String script = ""
+                + "P='" + PREFS + "'\n"
+                + "[ -r \"$P\" ] || exit 1\n"
+                + "if ! grep -q 'name=\"simPolicyUnlock\" value=\"true\"' \"$P\" 2>/dev/null; then\n"
+                + "  owner=$(stat -c '%u:%g' \"$P\" 2>/dev/null)\n"
+                + "  sed 's/\\(name=\"simPolicyUnlock\"[^>]*value=\\)\"false\"/\\1\"true\"/' \"$P\" > \"$P.tmp\" 2>/dev/null\n"
+                + "  if [ -s \"$P.tmp\" ]; then\n"
+                + "    mv \"$P.tmp\" \"$P\" 2>/dev/null\n"
+                + "    [ -n \"$owner\" ] && chown \"$owner\" \"$P\" 2>/dev/null\n"
+                + "    chmod 660 \"$P\" 2>/dev/null\n"
+                + "    echo @@REWRITTEN@@\n"
+                + "  else\n"
+                + "    rm -f \"$P.tmp\"\n"
+                + "  fi\n"
+                + "fi\n"
+                + "cat \"$P\" 2>/dev/null\n";
+        String xml = Runner.runAndReadCapped(20L, XML_CAP,
+                "su", "--mount-master", "-c", script);
+        if (xml == null || xml.isEmpty()) {
+            return out;
+        }
+        out.readable = true;
+        out.rewritten = xml.contains("@@REWRITTEN@@");
+        out.unlocked = TextParse.simPolicyUnlocked(xml);
+        out.clientLockState = TextParse.simLockState(xml);
+        return out;
+    }
+
     /** True when the client's file reports simPolicyUnlock=true. */
     static boolean policyUnlocked(Context ctx) {
         return TextParse.simPolicyUnlocked(xml(ctx));

@@ -39,7 +39,8 @@ final class Runner {
     private static final String KGTA_ASSET = "kgta_helper";
     private static final long OVERLAY_CLAIM_TIMEOUT_MS = 120000;
     private static final long OVERLAY_POLL_MS = 3000;
-    private static final long OVERLAY_SU_TIMEOUT_MS = 10;
+    private static final long OVERLAY_SU_TIMEOUT_MS = 3;
+    private static final SecureRandom RNG = new SecureRandom();
 
     private static final AtomicBoolean CLAIMED = new AtomicBoolean(false);
     private static final AtomicBoolean OVERLAY_RUNNING = new AtomicBoolean(false);
@@ -210,11 +211,10 @@ final class Runner {
             int spiVal = spiObj.getSpi();
             reporter.report("spi: 0x" + Integer.toHexString(spiVal) + "\n");
 
-            SecureRandom rng = new SecureRandom();
             byte[] aesKey = new byte[32];
-            rng.nextBytes(aesKey);
+            RNG.nextBytes(aesKey);
             byte[] hmacKey = new byte[32];
-            rng.nextBytes(hmacKey);
+            RNG.nextBytes(hmacKey);
 
             IpSecAlgorithm enc = new IpSecAlgorithm(IpSecAlgorithm.CRYPT_AES_CBC, aesKey);
             IpSecAlgorithm auth = new IpSecAlgorithm(IpSecAlgorithm.AUTH_HMAC_SHA256, hmacKey, 128);
@@ -287,32 +287,42 @@ final class Runner {
     }
 
     private static void applyOverlayLocked(Context ctx, IReporter reporter, long maxWaitMillis) {
-        reporter.report("[overlay] ns app=" + readLink("/proc/self/ns/mnt")
-                + " su=" + firstLine(runAndRead(OVERLAY_SU_TIMEOUT_MS, "su", "-c", "readlink /proc/self/ns/mnt"))
-                + " su--mount-master=" + firstLine(runAndRead(OVERLAY_SU_TIMEOUT_MS, "su", "--mount-master", "-c", "readlink /proc/self/ns/mnt"))
-                + "\n");
+        String appNs = readLink("/proc/self/ns/mnt");
+        String suOut = runAndRead(OVERLAY_SU_TIMEOUT_MS, "su", "--mount-master", "-c",
+                "id; readlink /proc/self/ns/mnt");
+        boolean usable = suOut != null && suOut.contains("uid=0");
+        reporter.report("[overlay] ns app=" + appNs + " su=" + oneLine(suOut) + "\n");
+        if (!usable) {
+            suOut = runAndRead(OVERLAY_SU_TIMEOUT_MS, "su", "-c",
+                    "id; readlink /proc/self/ns/mnt");
+            usable = suOut != null && suOut.contains("uid=0");
+        }
 
         long deadline = SystemClock.elapsedRealtime() + maxWaitMillis;
-        int attempts = 0;
-        boolean usable = false;
+        int checks = 1;
+        long poll = 200L;
         while (!usable) {
-            attempts++;
-            usable = suUsable();
-            if (!usable && SystemClock.elapsedRealtime() < deadline) {
-                try {
-                    Thread.sleep(OVERLAY_POLL_MS);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            } else {
+            long now = SystemClock.elapsedRealtime();
+            if (now >= deadline) {
                 break;
             }
+            long sleep = Math.min(poll, deadline - now);
+            try {
+                Thread.sleep(sleep);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (poll < OVERLAY_POLL_MS) {
+                poll = Math.min(OVERLAY_POLL_MS, poll * 2);
+            }
+            checks++;
+            usable = suUsable();
         }
         if (!usable) {
-            reporter.report("[overlay] su still not usable after " + attempts + " checks; overlay skipped\n");
+            reporter.report("[overlay] su still not usable after " + checks + " checks; overlay skipped\n");
             return;
         }
-        reporter.report("[overlay] su usable after " + attempts + " check(s)\n");
+        reporter.report("[overlay] su usable after " + checks + " check(s)\n");
 
         File applyScript = new File("/data/dfroot/apply.sh");
         if (!applyScript.exists()) {
@@ -409,18 +419,22 @@ final class Runner {
             }
         }
 
-        if ((state == 2 || state == 3) && res.unlockErr == 0) {
+        // Active (2) stays Active on this TA: unlockScreen is a no-op, so a
+        // second full pass only adds a sleep. Retry only when the TA is still
+        // Locked or when Locked just moved to Active.
+        boolean retry = state == 3 || (before == 3 && state == 2);
+        if (retry && res.unlockErr == 0) {
             try {
-                Thread.sleep(2000);
+                Thread.sleep(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            String retry = runKgScript(ctx, uid);
-            if (retry != null) {
-                res.raw = retry;
-                parseHal(retry, res);
-                serviceOk = serviceSucceeded(retry);
-                prop = section(retry, "@@PROP@@");
+            String retryOut = runKgScript(ctx, uid);
+            if (retryOut != null) {
+                res.raw = retryOut;
+                parseHal(retryOut, res);
+                serviceOk = serviceSucceeded(retryOut);
+                prop = section(retryOut, "@@PROP@@");
                 state = res.post >= 0 ? res.post : TextParse.kgState(prop);
             }
         }
@@ -449,17 +463,15 @@ final class Runner {
         // rewrite it directly instead of waiting for the client worker.
         String clientLockState = "";
         if (state == 2 && res.unlockErr == 0) {
-            String xml = KgPolicy.xml(ctx);
-            if (xml.isEmpty()) {
+            KgPolicy.UnlockState us = KgPolicy.ensureUnlocked(ctx);
+            if (!us.readable) {
                 reporter.report("[kg] client prefs unreadable via su\n");
             } else {
-                if (TextParse.simPolicyUnlocked(xml)) {
-                    res.policyUnlocked = true;
-                } else if (KgPolicy.setPolicyUnlocked(ctx)) {
-                    res.policyUnlocked = true;
+                res.policyUnlocked = us.unlocked;
+                if (us.rewritten) {
                     reporter.report("[kg] simPolicyUnlock rewritten in client prefs\n");
                 }
-                clientLockState = TextParse.simLockState(xml);
+                clientLockState = us.clientLockState;
             }
         }
 
@@ -682,7 +694,7 @@ final class Runner {
 
         try (InputStream in = ctx.getAssets().open(name);
              OutputStream out = new FileOutputStream(tmp)) {
-            byte[] buf = new byte[8192];
+            byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);

@@ -48,11 +48,25 @@ static inline void sha256_init(sha256_ctx *ctx) {
     ctx->count=0; memset(ctx->buf,0,64);
 }
 static inline void sha256_update(sha256_ctx *ctx, const uint8_t *data, size_t len) {
-    size_t idx=(size_t)(ctx->count&63); ctx->count+=len;
-    for (size_t i=0;i<len;i++) {
-        ctx->buf[idx++]=data[i];
-        if (idx==64) { sha256_transform(ctx,ctx->buf); idx=0; }
+    size_t idx = (size_t)(ctx->count & 63);
+    ctx->count += len;
+    if (idx) {
+        size_t fill = 64 - idx;
+        if (len < fill) {
+            memcpy(ctx->buf + idx, data, len);
+            return;
+        }
+        memcpy(ctx->buf + idx, data, fill);
+        sha256_transform(ctx, ctx->buf);
+        data += fill;
+        len -= fill;
     }
+    while (len >= 64) {
+        sha256_transform(ctx, data);
+        data += 64;
+        len -= 64;
+    }
+    if (len) memcpy(ctx->buf, data, len);
 }
 static inline void sha256_final(sha256_ctx *ctx, uint8_t out[32]) {
     uint64_t bits=ctx->count*8; size_t idx=(size_t)(ctx->count&63);
@@ -63,17 +77,50 @@ static inline void sha256_final(sha256_ctx *ctx, uint8_t out[32]) {
     sha256_transform(ctx,ctx->buf);
     for (int i=0;i<8;i++) { out[i*4]=(uint8_t)(ctx->state[i]>>24); out[i*4+1]=(uint8_t)(ctx->state[i]>>16); out[i*4+2]=(uint8_t)(ctx->state[i]>>8); out[i*4+3]=(uint8_t)(ctx->state[i]); }
 }
+typedef struct {
+    sha256_ctx ipad;
+    sha256_ctx opad;
+} hmac_sha256_ctx;
+
+static inline void hmac_sha256_init(const uint8_t *key, int key_len,
+                                    hmac_sha256_ctx *ctx) {
+    uint8_t k_ipad[64], k_opad[64], tk[32];
+    if (key_len > 64) {
+        sha256_ctx hctx;
+        sha256_init(&hctx);
+        sha256_update(&hctx, key, (size_t)key_len);
+        sha256_final(&hctx, tk);
+        key = tk;
+        key_len = 32;
+    }
+    memset(k_ipad, 0x36, 64);
+    memset(k_opad, 0x5c, 64);
+    for (int i = 0; i < key_len; i++) {
+        k_ipad[i] ^= key[i];
+        k_opad[i] ^= key[i];
+    }
+    sha256_init(&ctx->ipad);
+    sha256_update(&ctx->ipad, k_ipad, 64);
+    sha256_init(&ctx->opad);
+    sha256_update(&ctx->opad, k_opad, 64);
+}
+
+static inline void hmac_sha256_compute(const hmac_sha256_ctx *ctx,
+                                       const uint8_t *msg, int msg_len,
+                                       uint8_t out[32]) {
+    sha256_ctx c = ctx->ipad;
+    uint8_t inner[32];
+    sha256_update(&c, msg, (size_t)msg_len);
+    sha256_final(&c, inner);
+    c = ctx->opad;
+    sha256_update(&c, inner, 32);
+    sha256_final(&c, out);
+}
+
 static inline void hmac_sha256(const uint8_t *key, int key_len,
                                 const uint8_t *msg, int msg_len,
                                 uint8_t out[32]) {
-    uint8_t k_ipad[64],k_opad[64],tk[32];
-    if (key_len>64) {
-        sha256_ctx hctx; sha256_init(&hctx); sha256_update(&hctx,key,(size_t)key_len); sha256_final(&hctx,tk);
-        key=tk; key_len=32;
-    }
-    memset(k_ipad,0x36,64); memset(k_opad,0x5c,64);
-    for (int i=0;i<key_len;i++) { k_ipad[i]^=key[i]; k_opad[i]^=key[i]; }
-    sha256_ctx ctx; uint8_t inner[32];
-    sha256_init(&ctx); sha256_update(&ctx,k_ipad,64); sha256_update(&ctx,msg,(size_t)msg_len); sha256_final(&ctx,inner);
-    sha256_init(&ctx); sha256_update(&ctx,k_opad,64); sha256_update(&ctx,inner,32); sha256_final(&ctx,out);
+    hmac_sha256_ctx ctx;
+    hmac_sha256_init(key, key_len, &ctx);
+    hmac_sha256_compute(&ctx, msg, msg_len, out);
 }

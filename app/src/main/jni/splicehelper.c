@@ -49,12 +49,21 @@ static int streq(const char *a, const char *b) {
     return *a == *b;
 }
 
+static char inbuf[256];
+static int inpos;
+static int inlen;
+
 static int read_line_fd(int fd, char *buf, int cap) {
     int n = 0;
     while (n < cap - 1) {
-        char c;
-        long r = mysyscall3((unsigned long)fd, (unsigned long)&c, 1, __NR_read);
-        if (r <= 0) return -1;
+        if (inpos >= inlen) {
+            long r = mysyscall3((unsigned long)fd, (unsigned long)inbuf,
+                                sizeof(inbuf), __NR_read);
+            if (r <= 0) return -1;
+            inpos = 0;
+            inlen = (int)r;
+        }
+        char c = inbuf[inpos++];
         if (c == '\n') { buf[n] = 0; return n; }
         buf[n++] = c;
     }

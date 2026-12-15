@@ -99,6 +99,8 @@ public class KeepService extends Service {
     private static Thread worker;
     private static volatile boolean channelReady;
     private volatile boolean notifRooted;
+    private boolean foregroundReady;
+    private boolean promotedRooted;
     private android.net.ConnectivityManager.NetworkCallback netCallback;
 
     static void start(Context ctx) {
@@ -533,6 +535,9 @@ public class KeepService extends Service {
     }
 
     private void promote(boolean rooted) {
+        if (foregroundReady && promotedRooted == rooted) {
+            return;
+        }
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null && !channelReady) {
@@ -557,6 +562,8 @@ public class KeepService extends Service {
             } else {
                 startForeground(NOTIF_ID, n);
             }
+            foregroundReady = true;
+            promotedRooted = rooted;
         } catch (Throwable t) {
             Log.w(TAG, "keep foreground: " + t);
         }

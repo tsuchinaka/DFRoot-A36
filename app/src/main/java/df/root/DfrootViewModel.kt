@@ -265,13 +265,15 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
                     }
                     report(context.getString(R.string.waiting_for_install) + "\n")
                     var lastNote = 0L
+                    var poll = 250L
                     while (SystemClock.elapsedRealtime() - startedAt < ROOT_WAIT_MS) {
                         val probed = withContext(Dispatchers.IO) { RootProbe.probe() }
                         if (probed.live) {
                             report(context.getString(R.string.su_ok) + "\n")
                             break
                         }
-                        delay(2000)
+                        delay(poll)
+                        if (poll < 2000L) poll = minOf(2000L, poll * 2)
                         if (SystemClock.elapsedRealtime() - lastNote > 20000) {
                             lastNote = SystemClock.elapsedRealtime()
                             val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000

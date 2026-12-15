@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.7.1-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.7.1-adb)
+Current release: [`v4.8.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.0-adb)
 - APK: `dfroot.apk`
-- Version: `4.7.1-adb` (`versionCode 51`), arm64 only
-- SHA-256: `8ba29d9d13c6b3bf70fd9f47886be7d13c4f9366ff22937a42d2e48d468fa874`
+- Version: `4.8.0-adb` (`versionCode 52`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,21 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.8.0
+
+- Faster exploit: AES-256 key schedule and HMAC-SHA256 pads are computed once
+  per run instead of per 16-byte block; the vendor helper uses buffered status
+  reads and `tee` instead of a second file read; the 6 MB `ksud` memfd copy
+  uses `copy_file_range`; symbol resolution reads `.dynsym`/`.dynstr` in one
+  pass; the trigger waits 100 ms instead of 1 s and retries up to five times.
+- Faster chain: `BootChain` reuses one `su` probe per pass, the mutex wait and
+  overlay poll back off from 200 ms, and the KG pass skips the no-op Active
+  retry and reads/rewrites the client flag in one `su` round-trip.
+- Lower idle cost: the Home elapsed/retry ticker stops when nothing is running
+  and no retry is armed; the keep service skips redundant `startForeground`
+  calls; the root supervisor runs log rotation and ADB checks every 60 s
+  instead of every 15 s.
 
 ## What changed in 4.7.1
 

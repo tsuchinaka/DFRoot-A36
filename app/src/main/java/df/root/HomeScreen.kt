@@ -95,9 +95,16 @@ fun HomeScreen(
     var confirmReboot by remember { mutableStateOf(false) }
 
     LaunchedEffect(chain.retryAt, state.running, state.runStartedAt) {
+        now = SystemClock.elapsedRealtime()
+        if (!state.running && chain.retryAt <= now) {
+            return@LaunchedEffect
+        }
         while (true) {
-            now = SystemClock.elapsedRealtime()
             delay(1000)
+            now = SystemClock.elapsedRealtime()
+            if (!state.running && chain.retryAt <= now) {
+                break
+            }
         }
     }
     val retryIn = if (chain.retryAt > now) chain.retryAt - now else -1L

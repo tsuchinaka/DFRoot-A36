@@ -164,12 +164,13 @@ final class BootChain {
         if (RootRecord.validateOnBoot(appCtx)) {
             log.report("chain: dropped stale rooted record from a previous boot\n");
         }
-        if (RootRecord.rootedThisBoot(appCtx) && RootProbe.probe().live
+        RootProbe.Result probe = RootProbe.probe();
+        if (RootRecord.rootedThisBoot(appCtx) && probe.live
                 && PostRoot.heartbeatHealthy()) {
             log.report("chain: root and supervisor already healthy this boot\n");
             return;
         }
-        if (RootProbe.probe().live) {
+        if (probe.live) {
             if ("rooted".equals(stageName)) {
                 log.report("chain: su live and already marked rooted this boot\n");
                 return;
@@ -214,9 +215,17 @@ final class BootChain {
             // then stop burning wake locks on a boot that needs a reboot.
             log.report("chain: mutex held, waiting for su instead of re-exploit\n");
             PowerManager.WakeLock wake = acquire(appCtx, 60000L);
+            boolean live = false;
             try {
-                for (int i = 0; i < 20 && !RootProbe.probe().live; i++) {
-                    Thread.sleep(3000);
+                long deadline = SystemClock.elapsedRealtime() + 60000L;
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    if (RootProbe.probe().live) {
+                        live = true;
+                        break;
+                    }
+                    long left = deadline - SystemClock.elapsedRealtime();
+                    long wait = left > 50000L ? 1000L : 3000L;
+                    Thread.sleep(Math.min(wait, Math.max(1L, left)));
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -224,7 +233,7 @@ final class BootChain {
             } finally {
                 release(wake);
             }
-            if (RootProbe.probe().live) {
+            if (live) {
                 PowerManager.WakeLock overlay = acquire(appCtx, WAKE_OVERLAY_MS);
                 try {
                     Runner.applyOverlay(deCtx, log, OVERLAY_WAIT_MS);
@@ -244,7 +253,7 @@ final class BootChain {
         int rc = -1;
         long attemptStart = SystemClock.elapsedRealtime();
         for (int attempt = 1; attempt <= MAX_EXPLOIT_ATTEMPTS; attempt++) {
-            if (RootProbe.probe().live) {
+            if (probe.live) {
                 log.report("chain: su live before attempt " + attempt + "\n");
                 break;
             }
@@ -263,7 +272,11 @@ final class BootChain {
             }
             log.report("chain: attempt " + attempt + " rc=" + rc + " "
                     + (SystemClock.elapsedRealtime() - attemptStart) + "ms\n");
-            if (rc == 0 || RootProbe.probe().live || new File("/dev/df").exists()) {
+            if (rc == 0 || new File("/dev/df").exists()) {
+                break;
+            }
+            probe = RootProbe.probe();
+            if (probe.live) {
                 break;
             }
             if (attempt < MAX_EXPLOIT_ATTEMPTS) {
@@ -281,7 +294,7 @@ final class BootChain {
         log.report("chain: attempts " + (SystemClock.elapsedRealtime() - attemptStart) + "ms\n");
         passRc = rc;
 
-        if (RootProbe.probe().live) {
+        if (probe.live) {
             markRooted(appCtx, deCtx, log, t0);
             return;
         }
@@ -301,7 +314,8 @@ final class BootChain {
                     release(wake);
                 }
             }
-            if (RootProbe.probe().live) {
+            probe = RootProbe.probe();
+            if (probe.live) {
                 markRooted(appCtx, deCtx, log, t0);
             } else if (new File("/sys/module/kernelsu").isDirectory()) {
                 // The module is in the kernel, so the primitive worked and this
