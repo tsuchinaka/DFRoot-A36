@@ -47,6 +47,8 @@ mark_exec_fail:
     .asciz "/dev/dfm6"
 mark_ksud_ok:
     .asciz "/dev/dfm5"
+mark_unlink_ret:
+    .asciz "/dev/dfmU"
     .global libc_ksud_proc_path_off
 libc_ksud_proc_path_off:
     .int s2_ksud_proc_path - libc_data
@@ -439,6 +441,7 @@ drop_mutex:
     mov x2, xzr
     mov x8, #SYS_unlinkat
     svc 0
+    debug mark_unlink_ret
     mov x0, #1
     mov x8, #SYS_exit
     svc #0

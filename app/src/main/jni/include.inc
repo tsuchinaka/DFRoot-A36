@@ -221,7 +221,7 @@
 
     mov x0, -100
     adr x1, \filename
-    movl x2, (O_CREAT|O_EXCL|O_CLOEXEC|O_WRONLY)
+    movl x2, (O_CREAT|O_TRUNC|O_CLOEXEC|O_WRONLY)
     mov x3, (0777)
     mov x8, #SYS_openat
     svc 0
