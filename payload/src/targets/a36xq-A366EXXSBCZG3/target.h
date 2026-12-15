@@ -27,7 +27,7 @@
  */
 
 #if defined(APP_PAYLOAD) && APP_PAYLOAD
-#define BUILD_VARIANT_LABEL "a36xq-A366EXXSBCZG3-app-p0-baseline"
+#define BUILD_VARIANT_LABEL "a36xq-A366EXXSBCZG3-pselect1-app-p0-diagnostic"
 #define APP_PHYS_P0_ORACLE 1
 #define APP_PHYS_VIRTUAL_BASE_ORACLE 1
 #define KIMAGE_VIRTUAL_BASE_MIN 0xffffffd080000000ULL
@@ -44,9 +44,12 @@
 #define KIMAGE_TEXT_BASE 0xffffffc080000000ULL
 #define P0_PAGE_OFFSET 0xffffff8000000000ULL
 #define P0_PHYS_OFFSET 0x80000000ULL
-/* [K] uefi.elf's memory map explicitly reserves a 256 MiB HLOS region named
- * "Kernel" at 0xA8000000. This validates the physical load without reusing
- * the A366W number as an assumption. */
+/* [C] 0xa8000000 from the device-tested A366W profile. Same SoC family and
+ * the same 4 KiB page size, so the bootloader's physical load is the same.
+ * The A366W doc records the same value and the S24FE 6.1 target records
+ * 0x80000000, so this is a per-SoC quantity, not a per-build one. Not
+ * re-derived from abl.elf: this BL ships abl/xbl images rather than
+ * sboot.bin, and PORTING.md's adrp/ldr/blr recipe does not map onto it. */
 #define P0_KERNEL_PHYS_LOAD 0xa8000000ULL
 /* [T] hardware iteration 3: keep the A36-tested skb geometry and change only
  * the slab object size. Revert this only if the same kernel-page stage fails
@@ -75,13 +78,11 @@
 /* [K] worker_thread+0x9c: the instruction after `bl schedule`
  *     ffffffc0800d98e0: bl schedule ; ffffffc0800d98e4: mov x0, x20 */
 #define SLIDE_TRACEFS_WORKER_CALLER_OFF 0x000d98e4ULL
-/* [C] 0 from the device-tested A366W profile.
- * This depends on the pselect6/core_sys_select/do_select stack layout, not on
- * a symbol address. We confirmed do_select uses a 0x360 frame with fd_set
- * descriptors at sp+0xc0/0xd0/0xe0, and that every struct size feeding that
- * layout (task_struct, rt_mutex_waiter) is byte-identical to A366W's. We did
- * not prove the alignment by disassembly alone; treat as carried over. */
-#define SLIDE_PSELECT_WORD_SHIFT 0
+/* [T] hardware iteration 7, diagnostic-only: test pselect word shift 1.
+ * With nfds=320, each fd_set holds five qwords and the waiter occupies 14 of
+ * the 15 logical positions, so only shifts 0 and 1 completely fit. Shift 0
+ * produced a clean gate miss; this tests the remaining placement. */
+#define SLIDE_PSELECT_WORD_SHIFT 1
 #define SLIDE_P0_OFFSET_CANDIDATES \
   0x000000ULL, 0x010000ULL, 0x020000ULL, 0x030000ULL, \
   0x040000ULL, 0x050000ULL, 0x060000ULL, 0x070000ULL, \
