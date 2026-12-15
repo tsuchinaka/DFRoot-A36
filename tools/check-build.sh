@@ -11,7 +11,7 @@ trap 'rm -f "$TMP"' EXIT
 unzip -p "$APK" lib/arm64-v8a/libexp.so > "$TMP"
 strings "$TMP" | grep -q '/dev/dfmC'
 strings "$TMP" | grep -q '/vendor/bin/modprobe'
-strings "$TMP" | grep -q '/data/local/tmp/ksud'
+strings "$TMP" | grep -q '/data/adb/ksud'
 
 strings app/src/main/jni/ko/dirtyfrag-android15-6.6.ko | grep -q 'vermagic=6.6'
 

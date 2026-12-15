@@ -1106,7 +1106,7 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
         { "/dev/dfm8",  "stage2: ksud memfd not readable",            6 },
         { "/dev/dfm2",  "stage2: staging ksud files",                 0 },
         { "/dev/dfm9",  "stage2: cannot open /dev/.ksud",             6 },
-        { "/dev/dfmA",  "stage2: cannot stage ksud in /data/local/tmp", 6 },
+        { "/dev/dfmA",  "stage2: cannot stage ksud at /data/adb/ksud", 6 },
         { "/dev/dfm3",  "stage2: switching namespace",                0 },
         { "/dev/dfmB",  "stage2: unshare/private mount FAILED",       5 },
         { "/dev/dfm4",  "stage2: bind mounting logcat",               0 },

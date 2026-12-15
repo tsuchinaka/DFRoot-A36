@@ -16,9 +16,9 @@ lib_path:
 mod_args:
     .asciz ""
 ksud_path:
-    .asciz "/data/local/tmp/ksud"
+    .asciz "/data/adb/ksud"
 ksud_staged_path:
-    .asciz "/data/local/tmp/ksud"
+    .asciz "/data/adb/ksud"
 logcat_path:
     .asciz "/system/bin/logcat"
 root_path:
@@ -264,7 +264,7 @@ s2_dst_path:
     .asciz "/dev/.ksud"
     .balign 4
 s2_dst2_path:
-    .asciz "/data/local/tmp/ksud"
+    .asciz "/data/adb/ksud"
     .balign 4
 s2_pre_mark:
     .asciz "/dev/dfm1"
