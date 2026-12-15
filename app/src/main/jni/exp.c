@@ -1081,6 +1081,36 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
         REPORTLN("ksud mfd: %s", proc_path);
     }
 
+    /* Snapshot marker state before installing any hook: init can log while
+     * the hooks are being patched and fire stage 1 before the trigger loop
+     * starts. A pre-snapshot /dev/df must still count as this pass's marker. */
+    static const struct {
+        const char *path;
+        const char *msg;
+        int fatal_rc;      /* 0 = informational; otherwise the pass result */
+    } markers[] = {
+        { "/dev/df",    "stage1: libc++ mutex acquired, forking",     0 },
+        { "/dev/dfm0",  "stage2: module loaded - selinux permissive", 0 },
+        { "/dev/dfm7",  "stage2: finit_module FAILED (module/KMI)",   4 },
+        { "/dev/dfmD",  "stage2: phase B exec FAILED",                1 },
+        { "/dev/dfm1",  "stage2: reading ksud from memfd",            0 },
+        { "/dev/dfm8",  "stage2: ksud memfd not readable",            6 },
+        { "/dev/dfm2",  "stage2: staging ksud files",                 0 },
+        { "/dev/dfm9",  "stage2: cannot open /dev/.ksud",             6 },
+        { "/dev/dfmA",  "stage2: cannot stage ksud at /data/adb/ksud", 6 },
+        { "/dev/dfm3",  "stage2: switching namespace",                0 },
+        { "/dev/dfmB",  "stage2: unshare/private mount FAILED",       5 },
+        { "/dev/dfm4",  "stage2: bind mounting logcat",               0 },
+        { "/dev/dfmC",  "stage2: bind mount FAILED",                  5 },
+        { "/dev/dfm5",  "stage2: launching ksud",                     0 },
+        { "/dev/dfm6",  "stage2: ksud execve FAILED",                 1 },
+    };
+    struct mark_state state[sizeof(markers)/sizeof(markers[0])];
+    for (size_t j = 0; j < sizeof(markers)/sizeof(markers[0]); j++) {
+        state[j].path = markers[j].path;
+    }
+    mark_snapshot(state, sizeof(state)/sizeof(state[0]));
+
     struct PatchRestore libc_r = {0}, libcxx_r = {0};
     int libcxx_restored = 0;
 
@@ -1094,33 +1124,7 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
                    libcxx_data, libcxx_len, libcxx_start, libcxx_first_inst_copy,
                    reporter, &libcxx_r)) goto done;
 
-    static const struct {
-        const char *path;
-        const char *msg;
-        int fatal_rc;      /* 0 = informational; otherwise the pass result */
-    } markers[] = {
-        { "/dev/df",    "stage1: libc++ mutex acquired, forking",     0 },
-        { "/dev/dfm0",  "stage2: module loaded - selinux permissive", 0 },
-        { "/dev/dfm7",  "stage2: finit_module FAILED (module/KMI)",   4 },
-        { "/dev/dfm1",  "stage2: reading ksud from memfd",            0 },
-        { "/dev/dfm8",  "stage2: ksud memfd not readable",            6 },
-        { "/dev/dfm2",  "stage2: staging ksud files",                 0 },
-        { "/dev/dfm9",  "stage2: cannot open /dev/.ksud",             6 },
-        { "/dev/dfmA",  "stage2: cannot stage ksud at /data/adb/ksud", 6 },
-        { "/dev/dfm3",  "stage2: switching namespace",                0 },
-        { "/dev/dfmB",  "stage2: unshare/private mount FAILED",       5 },
-        { "/dev/dfm4",  "stage2: bind mounting logcat",               0 },
-        { "/dev/dfmC",  "stage2: bind mount FAILED",                  5 },
-        { "/dev/dfm5",  "stage2: launching ksud",                     0 },
-        { "/dev/dfm6",  "stage2: ksud execve FAILED",                 1 },
-    };
     rc = 2;
-    usleep(50000);
-    struct mark_state state[sizeof(markers)/sizeof(markers[0])];
-    for (size_t j = 0; j < sizeof(markers)/sizeof(markers[0]); j++) {
-        state[j].path = markers[j].path;
-    }
-    mark_snapshot(state, sizeof(state)/sizeof(state[0]));
     REPORTLN("* triggering...");
     for (int attempt = 0; attempt < 5 && rc == 2; attempt++) {
         if (attempt > 0) REPORTLN("* retrigger %d", attempt + 1);

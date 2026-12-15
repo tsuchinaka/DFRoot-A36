@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.8.20-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.20-adb)
+Current release: [`v4.8.21-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.21-adb)
 - APK: `dfroot.apk`
-- Version: `4.8.20-adb` (`versionCode 72`), arm64 only
-- SHA-256: `6d526ab49d7af32e7f3530af31b3dae3ed0b2ba288f5fea326b0632115fe8eac`
+- Version: `4.8.21-adb` (`versionCode 73`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -56,13 +56,26 @@ adb logcat -s dfroot
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
 
+## What changed in 4.8.21
+
+- Stage 1 stays `/vendor/bin/modprobe`; changing that target prevented the
+  libc++ hook from firing and the retrigger loop destabilized the device.
+- Stage 2 is split in two phases inside the libc hook. Phase A runs as
+  modprobe/toolbox, loads the KO to set SELinux permissive, and then
+  re-execs `/system/bin/logcat` with the sentinel argv[0] `dfroot-stage2`.
+  Phase B matches that sentinel, copies ksud from the memfd to
+  `/data/adb/ksud`, bind-mounts it over logcat and launches ksud. DEFEX
+  no longer sees a `/vendor/bin/toolbox` executable touching `/data`.
+- Marker snapshot moved before hook installation so a stage-1 marker created
+  while hooks are being patched is not mistaken for a pre-existing file.
+- Removed the ineffective `prctl(PR_SET_NAME, "logcat")` task rename.
+
 ## What changed in 4.8.20
 
 - Stage 1 execs `/vendor/bin/dumpsys` instead of `/vendor/bin/modprobe`.
   DEFEX blocked `task=logcat (/vendor/bin/toolbox)` even after `prctl` changed
-  the task name, so DEFEX keys off the executable path. `/vendor/bin/dumpsys`
-  is a standalone vendor binary, not the toolbox symlink, and still gets the
-  `vendor_modprobe` context for the module load.
+  the task name, so DEFEX keys off the executable path. This build crashed
+  because the stage-1 trigger stopped firing; superseded by 4.8.21.
 
 ## What changed in 4.8.19
 
