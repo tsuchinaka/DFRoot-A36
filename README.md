@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.8.1-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.1-adb)
+Current release: [`v4.8.2-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.2-adb)
 - APK: `dfroot.apk`
-- Version: `4.8.1-adb` (`versionCode 53`), arm64 only
-- SHA-256: `ded6cf75d3399ece202e0f5194daa0c0e19989488e35189c67979f7bf362b0bc`
+- Version: `4.8.2-adb` (`versionCode 54`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,14 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.8.2
+
+- Fixed the stage-1 module check: `dirtyfrag_init` sets SELinux permissive and
+  returns `-E2BIG` to unload itself, so `finit_module` returning `-E2BIG` is now
+  treated as success instead of `mod_load_fail`. This was the `/dev/dfm7`
+  marker that stopped stage 2 after the module had already done its job.
+- `drop_mutex` now clears the `unlinkat` flags register explicitly.
 
 ## What changed in 4.8.1
 

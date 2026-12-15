@@ -182,6 +182,10 @@ matched:
     // permissive. Continue instead of failing the whole pass.
     cmn w0, #17
     b.eq mod_loaded
+    // E2BIG: dirtyfrag_init sets selinux permissive and returns -E2BIG to
+    // unload itself. The init ran, so the module did its job.
+    cmn w0, #7
+    b.eq mod_loaded
     b    mod_load_fail
 
 mod_loaded:
@@ -427,6 +431,7 @@ myexit:
 drop_mutex:
     mov x0, -100
     adr x1, mutex_path
+    mov x2, xzr
     mov x8, #SYS_unlinkat
     svc 0
     mov x0, #1
