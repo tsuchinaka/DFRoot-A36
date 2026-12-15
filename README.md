@@ -6,13 +6,13 @@
 > only on hardware you own and can afford to lose.
 
 Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
-DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
+GhostLock (`CVE-2026-43499`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v5.0.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v5.0.0-adb)
+Current release: [`v5.1.0-cve`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v5.1.0-cve)
 - APK: `dfroot.apk`
-- Version: `5.0.0-adb` (`versionCode 74`), arm64 only
-- SHA-256: `657a4fb6f3fc3f06b9e496d1eb6657f698d6535df355cac4dadc114da3f8a52e`
+- Version: `5.1.0-cve` (`versionCode 75`), arm64 only
+- SHA-256: `345df4b17f5d80b2ec93bf7bbba49106e5db972c8c172e9f12c962b41a01cb00`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,27 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 5.1.0
+
+- Native exploit chain replaced with the exact-target CVE-2026-43499 GhostLock
+  payload and root helper built from `payload/src` for
+  `a36xq-A366EXXSBCZG3` (`libcve43499payload.so`, `libcve43499root.so`).
+- Each run first recovers the virtual KASLR base with the payload's physical
+  P0 oracle (`SLIDE_P0_OFFSET=0`, `P0_ONLY=1`), then runs the full payload with
+  `SLIDE_VIRTUAL_BASE` so the fops stage uses canonical data pointers. The
+  app retries the P0 gate with fresh helper processes on a safe miss.
+- The payload's UMH root helper listens on `/data/local/tmp/temp_su.sock` for
+  the app uid. The app feeds the bundled KernelSU v3.3.0 `ksud` to the helper
+  over its client stdin fd, stages it at `/data/local/tmp/.ksud-stage`, and
+  late-loads it through a private mount namespace with a bind mount over
+  `/system/bin/logcat`.
+- Reverted `ksud` to the DFRoot v3.3.0 build that matches the installed
+  KernelSU Manager; the v3.2.5 Samsung KDP build from the tarball panicked the
+  kernel when late-loaded.
+- Removed the official DFRoot LKM/bootstrap/JNI chain and the DDK CI job.
+  CI builds both CVE native libraries with the Android NDK, then assembles,
+  verifies and uploads the APK.
 
 ## What changed in 5.0.0
 
@@ -530,8 +551,8 @@ The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
 
 ## Build
 
-Requirements: JDK 21, Android SDK Platform 37, Build Tools 37, NDK
-`29.0.14206865` and CMake 3.22.1.
+Requirements: JDK 21, Android SDK Platform 37, Build Tools 37 and NDK
+`29.0.14206865`.
 
 ```sh
 ./create-keystore.sh
@@ -558,27 +579,28 @@ repository secrets. Without them, publish the locally signed APK manually.
 
 ## Notes
 
-- Return code `0` means the bootstrap/ksud chain completed, not that this
-  uid is allowlisted in the KernelSU manager. The app still probes `su`.
-- The stage-1 mutex is `/dev/df`; it stays in tmpfs until reboot. A failed
-  pass that never created it can retry in the same boot.
-- The DFRoot LKM clears the `crash_dump64` page cache, so the splicehelper
-  patch does not survive the pass.
+- Return code `0` means the payload root socket, late-load and `su` probe all
+  succeeded. KernelSU still controls the allowlist; the app probes `su`.
+- The late-loaded KernelSU module is volatile: a reboot removes it and the
+  auto-root chain runs again on the next boot.
+- The UMH root helper runs in `u:r:kernel:s0` and cannot traverse the app's
+  device-protected directory on this kernel. `ksud` is therefore passed to the
+  helper through its stdin file descriptor instead of a filesystem copy.
+- The virtual KASLR base changes every boot. Never reuse a cached base across
+  reboots.
 - Never `rmmod kernelsu`; it panics the kernel.
 - The Knox Guard TA unlock can write a one-way fuse. Treat it as irreversible.
-- The LKM is built from `lkm/dfroot.c` with the Samsung DDK
-  `ghcr.io/ylarod/ddk-min:android15-6.6-20260828`; keep that provenance.
 - This is not a portable root tool.
 
 ## Project layout
 
 ```
 app/src/main/java/df/root/    app, service, state, UI and logs
-app/src/main/jni/             exp.c, libcxx.S, bootstrap.c, elf_parser.c, ko/
-app/src/main/assets/ksud      Samsung KDP KernelSU late-load userspace
+app/src/main/assets/ksud      KernelSU v3.3.0 Samsung late-load userspace
 app/src/main/assets/kgta_helper
-lkm/                          DFRoot LKM source (Samsung DEFEX patch + UMH)
-tools/                        helper source and artifact checks
+payload/src/                  CVE-2026-43499 GhostLock payload + root helper
+payload/src/targets/          exact A36 target offsets and oracle profile
+tools/                        payload build script and artifact checks
 ```
 
 ## Credits
