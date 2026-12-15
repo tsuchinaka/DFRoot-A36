@@ -112,6 +112,10 @@ final class ChainStatus {
         return lastRc != NO_RC;
     }
 
+    boolean installed() {
+        return lastRc == 0 || lastRc == 2;
+    }
+
     /** Milliseconds until the armed retry, or -1 when none is armed. */
     long retryInMs() {
         if (retryAt <= 0) {

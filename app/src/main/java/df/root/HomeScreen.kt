@@ -134,7 +134,7 @@ fun HomeScreen(
         chain.needsReboot() -> stringResource(R.string.chain_needs_reboot_title)
         chain.noAllowlist() -> stringResource(R.string.chain_no_allowlist_title)
         state.rootLive -> stringResource(R.string.home_big_live)
-        chain.hasRun() || state.chainRan -> stringResource(R.string.home_big_installed)
+        chain.installed() || state.chainRan -> stringResource(R.string.home_big_installed)
         else -> stringResource(R.string.home_big_idle)
     }
     val subtitle = when {
@@ -160,7 +160,7 @@ fun HomeScreen(
         chain.needsReboot() -> R.string.pill_reboot
         chain.noAllowlist() -> R.string.pill_no_allowlist
         state.rootLive -> R.string.pill_live
-        chain.hasRun() || state.chainRan -> R.string.pill_installed
+        chain.installed() || state.chainRan -> R.string.pill_installed
         else -> R.string.pill_idle
     }
     val runLabel = stringResource(
@@ -431,7 +431,7 @@ private fun ChainContent(
         chain.needsReboot() -> stringResource(R.string.pill_reboot) to status.bad
         chain.noAllowlist() -> stringResource(R.string.pill_no_allowlist) to status.warn
         state.rootLive -> stringResource(R.string.pill_live) to status.ok
-        chain.hasRun() || state.chainRan -> stringResource(R.string.pill_installed) to colors.onSurfaceVariant
+        chain.installed() || state.chainRan -> stringResource(R.string.pill_installed) to colors.onSurfaceVariant
         else -> stringResource(R.string.pill_idle) to colors.onSurfaceVariant
     }
     StatusPill(pill.first, pill.second, colors.surfaceContainerHigh)

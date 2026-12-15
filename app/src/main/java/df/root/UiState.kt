@@ -20,6 +20,7 @@ data class ChainUi(
     fun unsupported(): Boolean = stage == "unsupported"
     fun stalled(): Boolean = fails >= 6
     fun hasRun(): Boolean = ran
+    fun installed(): Boolean = lastRc == 0 || lastRc == 2
 }
 
 data class RootUi(

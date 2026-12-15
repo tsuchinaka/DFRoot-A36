@@ -40,7 +40,10 @@ __attribute__((naked)) static long mysyscall6(
 
 static unsigned long parse_int(char *s) {
     unsigned long val = 0;
-    while (*s) { val = val * 10 + (unsigned long)(*s - '0'); s++; }
+    while (*s >= '0' && *s <= '9') {
+        val = val * 10 + (unsigned long)(*s - '0');
+        s++;
+    }
     return val;
 }
 
