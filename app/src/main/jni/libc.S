@@ -16,9 +16,9 @@ lib_path:
 mod_args:
     .asciz ""
 ksud_path:
-    .asciz "/data/adb/ksud"
+    .asciz "/dev/.ksud"
 ksud_staged_path:
-    .asciz "/data/adb/ksud"
+    .asciz "/dev/.ksud"
 logcat_path:
     .asciz "/system/bin/logcat"
 root_path:
@@ -239,8 +239,8 @@ mod_ok:
     str  w0, [sp, 0]
     create_mark s2_fail_mark
 
-    // copy: memfd -> /data/system/ksud (bind mount source and --stage-from)
-    copy_ksud s2_dst2_path, mark_data_fail
+    // copy: memfd -> /dev/.ksud (bind mount source)
+    copy_ksud s2_dst_path, mark_dev_fail
     cbz  x10, drop_mutex
 
 s2_cp_src_close:
@@ -322,7 +322,9 @@ s2_copy_strs_end:
     ldrb    w26, [x9]
 
     // argv = [logcat, late-load, --package-name,
-    //         me.weishu.kernelsu, --stage-from, ksud_staged_path, [--soft-reboot,] NULL]
+    //         me.weishu.kernelsu, --ro-partitions, [--soft-reboot,] NULL]
+    // No --stage-from: ksud stages itself from /proc/self/exe (the bind-mounted
+    // /dev/.ksud). The stage copy from modprobe is blocked by Samsung DEFEX.
     adr x0, argv_prog
     str x0, [sp]
 
@@ -335,21 +337,15 @@ s2_copy_strs_end:
     adr x0, argv_ksu
     str x0, [sp, 24]
 
-    adr x0, argv_stage_from
-    str x0, [sp, 32]
-
-    adr x0, ksud_staged_path
-    str x0, [sp, 40]
-
     adr x0, argv_ro_partitions
-    str x0, [sp, 48]
+    str x0, [sp, 32]
 
     cbz     x26, no_soft_reboot
     adr     x0, argv_soft_reboot
-    str     x0, [sp, 56]
+    str     x0, [sp, 40]
     b       fork_ksud
 no_soft_reboot:
-    str     xzr, [sp, 56]
+    str     xzr, [sp, 40]
 fork_ksud:
 
     // fork: child execve's ksud; parent marks success and exits
