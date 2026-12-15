@@ -330,10 +330,12 @@ final class Runner {
     private static int lateLoadKsud(File helper, File ksud, Context ctx, IReporter reporter)
             throws Exception {
         String manager = managerPackage(ctx);
+        // The root helper runs in u:r:kernel:s0 and cannot traverse the app's
+        // device-protected directory on this kernel. Feed ksud through the
+        // helper client's stdin fd; the daemon passes that fd to the shell.
         String script = ""
                 + "set -e\n"
-                + "SRC='" + ksud.getAbsolutePath() + "'\n"
-                + "cp \"$SRC\" /data/local/tmp/.ksud-stage\n"
+                + "cat > /data/local/tmp/.ksud-stage\n"
                 + "chmod 755 /data/local/tmp/.ksud-stage\n"
                 + "unshare -m sh -c 'mount -o bind /data/local/tmp/.ksud-stage /system/bin/logcat"
                 + " && exec /system/bin/logcat late-load"
@@ -342,6 +344,7 @@ final class Runner {
                 + " --package-name " + manager + "'\n";
         ProcessBuilder pb = new ProcessBuilder(helper.getAbsolutePath(), "-c", script);
         pb.redirectErrorStream(true);
+        pb.redirectInput(ksud);
         Process p = pb.start();
         StreamDrain drain = new StreamDrain(p.getInputStream(), reporter);
         drain.start();
