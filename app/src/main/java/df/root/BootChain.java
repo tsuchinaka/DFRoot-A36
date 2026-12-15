@@ -186,6 +186,14 @@ final class BootChain {
             return;
         }
 
+        // /data/system is not reliably ready at LOCKED_BOOT_COMPLETED; stage 2
+        // needs it to write /data/system/ksud. Wait for BOOT_COMPLETED (or the
+        // unlock broadcasts) instead of burning a failed pass.
+        if (act.endsWith("LOCKED_BOOT_COMPLETED")) {
+            log.report("chain: locked boot, waiting for BOOT_COMPLETED\n");
+            return;
+        }
+
         if (Intent_USER_PRESENT.equals(act) && unlockCooldownActive(deCtx)) {
             log.report("chain: " + act + " inside cooldown, skipping\n");
             return;
