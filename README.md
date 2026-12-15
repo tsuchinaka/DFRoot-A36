@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.8.19-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.19-adb)
+Current release: [`v4.8.20-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.20-adb)
 - APK: `dfroot.apk`
-- Version: `4.8.19-adb` (`versionCode 71`), arm64 only
-- SHA-256: `918895a906992197c2ab5c4ca9e7c8fdba17441d7d475e1d47b194065e966d42`
+- Version: `4.8.20-adb` (`versionCode 72`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,14 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.8.20
+
+- Stage 1 execs `/vendor/bin/dumpsys` instead of `/vendor/bin/modprobe`.
+  DEFEX blocked `task=logcat (/vendor/bin/toolbox)` even after `prctl` changed
+  the task name, so DEFEX keys off the executable path. `/vendor/bin/dumpsys`
+  is a standalone vendor binary, not the toolbox symlink, and still gets the
+  `vendor_modprobe` context for the module load.
 
 ## What changed in 4.8.19
 
