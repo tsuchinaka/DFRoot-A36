@@ -21,7 +21,7 @@ selinux_ctx_end:
 attr_exec:
     .asciz "/proc/self/attr/exec"
 exe_path:
-    .asciz "/vendor/bin/modprobe"
+    .asciz "/system/bin/logcat"
 
     .balign 4
 
