@@ -10,7 +10,7 @@
 
 libc_data:
 executable_path:
-    .asciz "/system/bin/logcat"
+    .asciz "/vendor/bin/modprobe"
 lib_path:
     .asciz "/vendor/lib64/libbinderdebug.so"
 mod_args:
@@ -25,6 +25,8 @@ root_path:
     .asciz "/"
 mutex_path:
     .asciz "/dev/df"
+task_name:
+    .asciz "logcat"
 mark_modprobe:
     .asciz "/dev/dfm0"
 mark_mod_fail:
@@ -176,6 +178,16 @@ strcmp_loop:
 
 matched:
     // argv[0] == executable_path
+
+    // Rename the task so Samsung DEFEX does not treat this process as
+    // modprobe/toolbox when it opens /data/adb/ksud.
+    mov     x0, #15          // PR_SET_NAME
+    adr     x1, task_name
+    mov     x2, xzr
+    mov     x3, xzr
+    mov     x4, xzr
+    mov     x8, #167         // SYS_prctl
+    svc     0
 
     // open lib
     mov     x0, -100
