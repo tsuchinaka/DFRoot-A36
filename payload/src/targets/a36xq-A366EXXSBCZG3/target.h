@@ -78,11 +78,11 @@
 /* [K] worker_thread+0x9c: the instruction after `bl schedule`
  *     ffffffc0800d98e0: bl schedule ; ffffffc0800d98e4: mov x0, x20 */
 #define SLIDE_TRACEFS_WORKER_CALLER_OFF 0x000d98e4ULL
-/* [T] hardware iteration 7, diagnostic-only: test pselect word shift 1.
- * With nfds=320, each fd_set holds five qwords and the waiter occupies 14 of
- * the 15 logical positions, so only shifts 0 and 1 completely fit. Shift 0
- * produced a clean gate miss; this tests the remaining placement. */
-#define SLIDE_PSELECT_WORD_SHIFT 1
+/* [K] Exact stack alignment: __arm64_sys_futex(0x70) + do_futex(0x60) +
+ * futex_wait_requeue_pi(0x1c0) puts rt_waiter at sp+0x90 = entry_sp-0x200.
+ * __arm64_sys_pselect6(0x90) + core_sys_select(0x1f0) puts stack_fds at
+ * sp+0x80 = entry_sp-0x200. Shift 0 matches the waiter start exactly. */
+#define SLIDE_PSELECT_WORD_SHIFT 0
 #define SLIDE_P0_OFFSET_CANDIDATES \
   0x000000ULL, 0x010000ULL, 0x020000ULL, 0x030000ULL, \
   0x040000ULL, 0x050000ULL, 0x060000ULL, 0x070000ULL, \
