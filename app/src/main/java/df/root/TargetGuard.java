@@ -10,7 +10,7 @@ import android.util.Log;
  * module: on the wrong kernel it does not fail, it bricks. Every entry point
  * (UI, boot chain, adb) must ask this first.
  *
- * Matched granularity is the KMI, not the exact firmware build: the dirtyfrag
+ * Matched granularity is the KMI, not the exact firmware build: the DFRoot
  * module is built per android-release + kernel major.minor, and the libc hook
  * offsets are resolved from the live symbols at run time, so same-KMI rebuilds
  * are in scope and anything else is refused.

@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.8.21-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.21-adb)
+Current release: [`v5.0.0-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v5.0.0-adb)
 - APK: `dfroot.apk`
-- Version: `4.8.21-adb` (`versionCode 73`), arm64 only
-- SHA-256: `18bb31ca83c55a566786fae6b968e00e89bea75e783f1bd7e306c0ff44b4ecf3`
+- Version: `5.0.0-adb` (`versionCode 74`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,27 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 5.0.0
+
+- Native chain rewritten to the official DFRoot method
+  (`github.com/diabl0w/DFRoot`): `libc++` hook runs `/vendor/bin/insmod` for
+  the DFRoot LKM, the LKM sets SELinux permissive and patches
+  `task_defex_enforce` / `task_defex_user_exec` to return 0, then calls
+  `call_usermodehelper` to run `bootstrap` in `u:r:init:s0`.
+- `bootstrap` stages ksud, sets block partitions read-only, optionally
+  disables modules, and launches `ksud late-load` from init context. Samsung
+  DEFEX no longer blocks `/data/adb/ksud` because the LKM disabled it before
+  the bootstrap runs.
+- Bundled `ksud` is the exact Samsung KDP/RKP/DEFEX KernelSU late-load build
+  for `a36xq-A366EXXSBCZG3`; it renames `/data/local/tmp/.ksud-stage` onto
+  `/data/adb/ksud` before loading its embedded module.
+- `libdfroot.so` is now the standalone official exploit executable (not JNI)
+  and `libbootstrap.so` is the UMH bootstrap executable. The app runs
+  `libdfroot.so`, streams its output to the log, and keeps its Compose UI,
+  boot chain, kernel guard and supervisor.
+- GitHub CI builds `dfroot-android15-6.6.ko` in the Samsung DDK container and
+  feeds it into the APK build. Old DirtyFrag stage-2/libc hook chain removed.
 
 ## What changed in 4.8.21
 
@@ -537,27 +558,27 @@ repository secrets. Without them, publish the locally signed APK manually.
 
 ## Notes
 
-- Return code `0` means ksud was launched, not that root is live. The app still
-  probes `su`.
-- The stage-1 mutex is `/dev/df`. A dead stage releases it before exiting, so a
-  later pass in the same boot can retry; `BootChain` reports `needs-reboot` only
-  when su is dead and the mutex is still held.
-- Markers are compared by creation time, so `/dev/dfm*` files from a previous
-  pass do not look like results of the current one.
+- Return code `0` means the bootstrap/ksud chain completed, not that this
+  uid is allowlisted in the KernelSU manager. The app still probes `su`.
+- The stage-1 mutex is `/dev/df`; it stays in tmpfs until reboot. A failed
+  pass that never created it can retry in the same boot.
+- The DFRoot LKM clears the `crash_dump64` page cache, so the splicehelper
+  patch does not survive the pass.
 - Never `rmmod kernelsu`; it panics the kernel.
 - The Knox Guard TA unlock can write a one-way fuse. Treat it as irreversible.
-- Patch KO images only with the Samsung DDK, and keep their provenance.
+- The LKM is built from `lkm/dfroot.c` with the Samsung DDK
+  `ghcr.io/ylarod/ddk-min:android15-6.6-20260828`; keep that provenance.
 - This is not a portable root tool.
 
 ## Project layout
 
 ```
 app/src/main/java/df/root/    app, service, state, UI and logs
-app/src/main/jni/             exp.c, libc.S, libcxx.S, elf_parser.c, ko/
-app/src/main/assets/ksud      patched KernelSU userspace
+app/src/main/jni/             exp.c, libcxx.S, bootstrap.c, elf_parser.c, ko/
+app/src/main/assets/ksud      Samsung KDP KernelSU late-load userspace
 app/src/main/assets/kgta_helper
+lkm/                          DFRoot LKM source (Samsung DEFEX patch + UMH)
 tools/                        helper source and artifact checks
-dirtyfrag-lkm/                LKM source
 ```
 
 ## Credits

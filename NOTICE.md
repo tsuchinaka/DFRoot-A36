@@ -5,21 +5,25 @@ the A36 port, the Compose UI and the persistence/service code added here.
 
 ## Bundled binaries
 
-- `app/src/main/assets/ksud` sha256 `63046bf5a6409e5f394998604e859517465cd39764edda0125ea2eb873d5e561`
-  Patched KernelSU userspace build (supports `late-load --stage-from`,
-  `--ro-partitions` and `--soft-reboot`). KernelSU is GPL-2.0; see
-  https://github.com/tiann/KernelSU. Rebuild provenance is not in this repo;
-  pin the hash if you redistribute it.
+- `app/src/main/assets/ksud` sha256 `8650cbec017e2e147e3e7b527fcbb789688fa756dc4a3d45e3ce13e1c64afd30`
+  Samsung KDP/RKP/DEFEX KernelSU late-load build for `a36xq-A366EXXSBCZG3`
+  (KernelSU v3.2.5 with `KernelSU-v3.2.5-samsung-kdp-rkp-defex.patch`,
+  embedding the exact A366EXXSBCZG3 module). KernelSU is GPL-2.0; see
+  https://github.com/tiann/KernelSU and
+  https://github.com/BuSung-dev/Root-My-Galaxy-Payloads. Pin the hash if you
+  redistribute it.
 - `app/src/main/assets/kgta_helper` sha256 `65d290b865674eab4fb556a2cfeaeb8f6b8811b47d6a49d94800137a90d92201`
   Built from `tools/kgta_helper.c` in this repo.
 
 ## Kernel module images
 
-- `app/src/main/jni/ko/*.ko` are built from `dirtyfrag-lkm/dirtyfrag.c`
-  (GPL-2.0, author polygraphene) with the Samsung DDK images
-  `ghcr.io/ylarod/ddk-min`. The android15-6.6 image used here has sha256
-  `6658df7da8b2e90a9d15dd551cbdc7a2405d707fdd13ee8892a1d7c635d884c0`;
-  pin the Docker image by digest for reproducible builds.
+- `app/src/main/jni/ko/dfroot-android15-6.6.ko` is built in CI from
+  `lkm/dfroot.c` (GPL-2.0, derived from diabl0w/DFRoot) with the Samsung DDK
+  image `ghcr.io/ylarod/ddk-min:android15-6.6-20260828`; pin the Docker image
+  by digest for reproducible builds.
+- Native exploit sources `exp.c`, `libcxx.S`, `bootstrap.c`, `elf_parser.c`,
+  `splicehelper.c`, `aes256.h` and `include.inc` are derived from
+  diabl0w/DFRoot and its upstream credits.
 
 ## Source and ideas
 

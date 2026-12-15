@@ -97,7 +97,7 @@
     <string name="result_installed_not_granted">Root is installed, but su is refused to this app — grant DFRoot in KernelSU Manager to verify it.</string>
     <string name="result_ksud_failed">ksud exited with an error.</string>
     <string name="result_watchdog">The chain ran but the success marker was not observed — su may still come up.</string>
-    <string name="result_module_failed">The dirtyfrag module failed to load (KMI mismatch?).</string>
+    <string name="result_module_failed">The DFRoot module failed to load (KMI mismatch?).</string>
     <string name="result_mount_failed">The root shell failed in the mount-namespace stage.</string>
     <string name="result_staging_failed">Failed to stage ksud onto the device.</string>
     <string name="result_patch_failed">Failed to patch files.</string>

@@ -114,7 +114,6 @@
   .equ SYS_epoll_pwait,     22
   .equ SYS_dup3,            24
   .equ SYS_fcntl,           25
-  .equ SYS_unlinkat,        35
   .equ SYS_mount,           40
   .equ SYS_statfs,          43
   .equ SYS_faccessat,       48
@@ -221,7 +220,7 @@
 
     mov x0, -100
     adr x1, \filename
-    movl x2, (O_CREAT|O_TRUNC|O_CLOEXEC|O_WRONLY)
+    movl x2, (O_CREAT|O_EXCL|O_CLOEXEC|O_WRONLY)
     mov x3, (0777)
     mov x8, #SYS_openat
     svc 0
@@ -251,10 +250,8 @@
 .macro create_mark filename
     mov x0, -100
     adr x1, \filename
-    movl x2, (O_CREAT|O_TRUNC|O_CLOEXEC)
+    movl x2, (O_CREAT|O_EXCL|O_CLOEXEC)
     mov x3, xzr
     mov x8, #SYS_openat
-    svc 0
-    mov x8, #SYS_close
     svc 0
 .endm

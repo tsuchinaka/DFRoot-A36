@@ -77,7 +77,7 @@
     <string name="result_installed_not_granted">Root instalado, pero su está rechazado para esta app; agregá DFRoot en KernelSU Manager para verificarlo.</string>
     <string name="result_ksud_failed">ksud terminó con error.</string>
     <string name="result_watchdog">El chain corrió pero no se vio el marcador de éxito; su puede aparecer igual.</string>
-    <string name="result_module_failed">El módulo dirtyfrag no cargó (¿KMI incompatible?).</string>
+    <string name="result_module_failed">El módulo DFRoot no cargó (¿KMI incompatible?).</string>
     <string name="result_mount_failed">El shell root falló en la etapa de mount namespace.</string>
     <string name="result_staging_failed">No se pudo copiar ksud al dispositivo.</string>
     <string name="result_patch_failed">Falló el parcheo de archivos.</string>

@@ -107,18 +107,10 @@ static inline void _inv_mix_cols(uint8_t s[16]) {
     }
 }
 
-typedef struct {
+/* AES-256 ECB single-block decrypt: ct[16] → pt[16] */
+static void aes256_ecb_decrypt(const uint8_t key[32], const uint8_t ct[16], uint8_t pt[16]) {
     uint32_t rk[60];
-} aes256_ctx;
-
-static inline void aes256_init(const uint8_t key[32], aes256_ctx *ctx) {
-    _aes256_expand(key, ctx->rk);
-}
-
-/* AES-256 ECB single-block decrypt using a pre-expanded key schedule. */
-static inline void aes256_ecb_decrypt_ctx(const aes256_ctx *ctx,
-                                          const uint8_t ct[16], uint8_t pt[16]) {
-    const uint32_t *rk = ctx->rk;
+    _aes256_expand(key, rk);
     uint8_t s[16];
     for (int i = 0; i < 16; i++) s[i] = ct[i];
 
@@ -136,11 +128,4 @@ static inline void aes256_ecb_decrypt_ctx(const aes256_ctx *ctx,
     _add_rk(s, &rk[0]);    /* AddRoundKey round 0 */
 
     for (int i = 0; i < 16; i++) pt[i] = s[i];
-}
-
-/* AES-256 ECB single-block decrypt: ct[16] → pt[16] */
-static inline void aes256_ecb_decrypt(const uint8_t key[32], const uint8_t ct[16], uint8_t pt[16]) {
-    aes256_ctx ctx;
-    aes256_init(key, &ctx);
-    aes256_ecb_decrypt_ctx(&ctx, ct, pt);
 }
