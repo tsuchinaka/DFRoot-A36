@@ -1082,6 +1082,7 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
     }
 
     struct PatchRestore libc_r = {0}, libcxx_r = {0};
+    int libcxx_restored = 0;
 
     int rc = 3;
     if (patch_ko(reporter)) goto done;
@@ -1130,6 +1131,12 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
                 if (state[j].existed == -1 || !mark_is_new(&state[j])) continue;
                 state[j].existed = -1;
                 REPORTLN("%s", markers[j].msg);
+                if (strcmp(markers[j].path, "/dev/df") == 0 && !libcxx_restored) {
+                    /* The libc++ hook has fired. Restore it now so a later init
+                     * log cannot recreate /dev/df after stage 2 drops it. */
+                    restore_hook(&libcxx_r, reporter);
+                    libcxx_restored = 1;
+                }
                 if (strcmp(markers[j].path, "/dev/dfm0") == 0) {
                     /* The module is in kernel memory; the vendor library can go
                      * back to its original bytes instead of holding a KO image. */
@@ -1153,7 +1160,7 @@ Java_df_root_Native_nativeRunAll(JNIEnv *env, jclass clz __attribute__((unused))
 done:
     if (rc == 3) REPORTLN("***FAILED***: failed to patch files");
     REPORTLN("\n=== cleanup ===");
-    restore_hook(&libcxx_r, reporter);
+    if (!libcxx_restored) restore_hook(&libcxx_r, reporter);
     restore_hook(&libc_r, reporter);
     restore_vendor_lib(reporter);
     fadvise_drop("/system/lib64/libc.so", reporter);
