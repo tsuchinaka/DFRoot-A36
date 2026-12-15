@@ -16,7 +16,7 @@ lib_path:
 mod_args:
     .asciz ""
 ksud_path:
-    .asciz "/dev/.ksud"
+    .asciz "/data/system/ksud"
 ksud_staged_path:
     .asciz "/data/system/ksud"
 logcat_path:
@@ -230,24 +230,7 @@ mod_ok:
     str  w0, [sp, 0]
     create_mark s2_fail_mark
 
-    // copy 1: memfd -> /dev/.ksud (bind mount target)
-    copy_ksud s2_dst_path, mark_dev_fail
-    cbz  x10, drop_mutex
-
-    // reopen the memfd so the second copy starts at offset 0
-    ldr  w0, [sp, 0]
-    mov  x8, #SYS_close
-    svc  0
-    mov  x0, -100
-    adr  x1, s2_ksud_proc_path
-    mov  x2, O_RDONLY
-    mov  x3, xzr
-    mov  x8, #SYS_openat
-    svc  0
-    tbnz w0, #31, s2_memfd_fail
-    str  w0, [sp, 0]
-
-    // copy 2: memfd -> /data/system/ksud (--stage-from target)
+    // copy: memfd -> /data/system/ksud (bind mount source and --stage-from)
     copy_ksud s2_dst2_path, mark_data_fail
     cbz  x10, drop_mutex
 
