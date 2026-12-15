@@ -8,45 +8,11 @@ permissions:
   contents: write
 
 jobs:
-  lkm:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container:
-      image: ghcr.io/ylarod/ddk-min:android15-6.6-20260828
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build dfroot.ko
-        run: |
-          cd lkm
-          make -j$(nproc)
-          llvm-objcopy --strip-unneeded \
-            -R .comment -R .note.gnu.build-id -R .note.gnu.property \
-            -R .note.Linux -R .note.GNU-stack \
-            -R .BTF -R .BTF.base -R .llvm_addrsig \
-            -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \
-            -R .hyp.patchable_function_entries -R .hyp.data dfroot.ko
-          mkdir -p ../app/src/main/jni/ko
-          cp dfroot.ko ../app/src/main/jni/ko/dfroot-android15-6.6.ko
-          make clean
-      - name: Upload dfroot.ko
-        uses: actions/upload-artifact@v4
-        with:
-          name: dfroot-ko
-          path: app/src/main/jni/ko/dfroot-android15-6.6.ko
-          if-no-files-found: error
-
   release:
-    needs: lkm
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Download dfroot.ko
-        uses: actions/download-artifact@v4
-        with:
-          name: dfroot-ko
-          path: app/src/main/jni/ko/
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -69,7 +35,7 @@ jobs:
           SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort | tail -n 1)
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
       - name: Keystore
         env:
           KEYSTORE_B64: ${{ secrets.DFROOT_KEYSTORE_B64 }}

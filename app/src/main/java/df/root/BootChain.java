@@ -41,13 +41,13 @@ final class BootChain {
     private static final long[] LADDER = {5000L, 15000L, 30000L, 45000L};
     private static final long LADDER_CAP_MS = 90000L;
     private static final long BOOT_SETTLE_MS = 180000L;
-    private static final int MAX_EXPLOIT_ATTEMPTS = 2;
+    private static final int MAX_EXPLOIT_ATTEMPTS = 1;
     private static final long ATTEMPT_GAP_MS = 5000L;
     private static final long OVERLAY_WAIT_MS = 180000L;
     private static final long USER_UNLOCK_COOLDOWN_MS = 300000L;
     private static final int GATE_MAX_PENDING = 8;
     private static final long GATE_RETRY_MS = 5000L;
-    private static final long WAKE_ATTEMPT_MS = 120000L;
+    private static final long WAKE_ATTEMPT_MS = 900000L;
     private static final long WAKE_OVERLAY_MS = 200000L;
     private static final long WAKE_GAP_MS = 45000L;
     private static final long LOG_CAP_BYTES = 512L * 1024L;

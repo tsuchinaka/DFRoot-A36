@@ -27,8 +27,8 @@ android {
         applicationId = "df.root"
         minSdk = 33
         targetSdk = 36
-        versionCode = 74
-        versionName = "5.0.0-adb"
+        versionCode = 75
+        versionName = "5.1.0-cve"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -75,12 +75,6 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
-    }
-
-    externalNativeBuild {
-        cmake {
-            path("src/main/jni/CMakeLists.txt")
-        }
     }
 
     packaging {

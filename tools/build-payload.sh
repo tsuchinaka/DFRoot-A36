@@ -9,7 +9,7 @@ CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang
 test -x "$CC"
 
 SRC=payload/src
-APP=app/src/main/assets/cve-2026-43499-app.so
+APP=app/src/main/jniLibs/arm64-v8a/libcve43499payload.so
 ROOT=app/src/main/jniLibs/arm64-v8a/libcve43499root.so
 mkdir -p "$(dirname "$APP")" "$(dirname "$ROOT")"
 

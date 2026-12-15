@@ -236,7 +236,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
                 phase = context.getString(R.string.phase_starting),
             )
         }
-        report("\n=== DFRoot a36xq / DirtyFrag CVE-2026-43284 ===\n")
+        report("\n=== DFRoot a36xq / GhostLock CVE-2026-43499 ===\n")
 
         runJob = viewModelScope.launch {
             val startedAt = SystemClock.elapsedRealtime()
