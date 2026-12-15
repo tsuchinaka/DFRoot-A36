@@ -38,7 +38,7 @@ final class BootChain {
     private static final String STAGE_FILE = "root-stage";
     private static final String UNLOCK_ATTEMPT_FILE = "unlock-attempt-at";
 
-    private static final long[] LADDER = {15000L, 30000L, 45000L, 60000L};
+    private static final long[] LADDER = {5000L, 15000L, 30000L, 45000L};
     private static final long LADDER_CAP_MS = 90000L;
     private static final long BOOT_SETTLE_MS = 180000L;
     private static final int MAX_EXPLOIT_ATTEMPTS = 2;
@@ -46,7 +46,7 @@ final class BootChain {
     private static final long OVERLAY_WAIT_MS = 180000L;
     private static final long USER_UNLOCK_COOLDOWN_MS = 300000L;
     private static final int GATE_MAX_PENDING = 8;
-    private static final long GATE_RETRY_MS = 15000L;
+    private static final long GATE_RETRY_MS = 5000L;
     private static final long WAKE_ATTEMPT_MS = 120000L;
     private static final long WAKE_OVERLAY_MS = 200000L;
     private static final long WAKE_GAP_MS = 45000L;
@@ -396,6 +396,27 @@ final class BootChain {
         String ce = Probes.prop("sys.user.0.ce_available");
         if (!ce.isEmpty() && !"true".equalsIgnoreCase(ce) && !"1".equals(ce)) {
             return "ce_available=" + ce;
+        }
+        // Stage 2 writes /data/system/ksud. /data/system is writable only
+        // after system_server has started touching it; its mtime (or one of
+        // its boot files) moves past the boot wall time once that happens.
+        long bootWall = System.currentTimeMillis() - SystemClock.elapsedRealtime();
+        String[] probes = {
+                "/data/system",
+                "/data/system/packages.xml",
+                "/data/system/monotonic_clock.xml",
+                "/data/system/shared_prefs",
+        };
+        boolean dataReady = false;
+        for (String path : probes) {
+            File f = new File(path);
+            if (f.exists() && f.lastModified() > bootWall) {
+                dataReady = true;
+                break;
+            }
+        }
+        if (!dataReady) {
+            return "data_system";
         }
         return null;
     }

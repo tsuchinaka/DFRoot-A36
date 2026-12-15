@@ -86,6 +86,7 @@ soft_reboot_flag:
  * the copy, so the app can tell a truncated ksud from a working one.
  */
 .macro copy_ksud dstpath, failpath
+    mov  x10, #1
     mov  x0, -100
     adr  x1, \dstpath
     movl x2, (O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC)
@@ -120,6 +121,7 @@ soft_reboot_flag:
     cbnz w2, 95b
     b    97b
 98:
+    mov  x10, #0
     create_mark \failpath
 96:
     ldr  w0, [sp, 4]
@@ -127,6 +129,7 @@ soft_reboot_flag:
     svc  0
     b    9f
 8:
+    mov  x10, #0
     create_mark \failpath
 9:
 .endm
@@ -227,6 +230,7 @@ mod_ok:
 
     // copy 1: memfd -> /dev/.ksud (bind mount target)
     copy_ksud s2_dst_path, mark_dev_fail
+    cbz  x10, drop_mutex
 
     // seek src back to 0 for second copy
     ldr  w0, [sp, 0]
@@ -237,6 +241,7 @@ mod_ok:
 
     // copy 2: memfd -> /data/system/ksud (--stage-from target)
     copy_ksud s2_dst2_path, mark_data_fail
+    cbz  x10, drop_mutex
 
 s2_cp_src_close:
     ldr  w0, [sp, 0]

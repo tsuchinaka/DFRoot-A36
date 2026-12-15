@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 DirtyFrag (`CVE-2026-43284`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v4.8.4-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.4-adb)
+Current release: [`v4.8.5-adb`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v4.8.5-adb)
 - APK: `dfroot.apk`
-- Version: `4.8.4-adb` (`versionCode 56`), arm64 only
-- SHA-256: `38ec6878fbf218d49a4db249eeb9129c450df83ebc789bbdf8a0c2de8c404d38`
+- Version: `4.8.5-adb` (`versionCode 57`), arm64 only
+- SHA-256: `pending release`
 - Signed with the v4.0 key, so it updates in place
 - Build and unit tests passed in CI
 
@@ -55,6 +55,17 @@ adb logcat -s dfroot
 ```
 
 The receiver requires `android.permission.DUMP`; ordinary apps cannot call it.
+
+## What changed in 4.8.5
+
+- Boot gate now waits for `/data/system` to be touched after boot (directory
+  or boot-file mtime past the boot wall time) before running the exploit.
+  `BOOT_COMPLETED` alone still fired before `/data/system` was writable, so
+  stage 2 failed to write `/data/system/ksud` on the first pass.
+- Stage 2 drops the `/dev/df` mutex when either ksud copy fails, so the next
+  pass can re-exploit instead of waiting 60 s for a dead `su`.
+- Retry ladder starts at 5 s and gate retries are 5 s apart.
+- GitHub workflows cache Gradle so incremental builds are faster.
 
 ## What changed in 4.8.4
 
