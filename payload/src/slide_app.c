@@ -1206,8 +1206,15 @@ RMG_RACE_INLINE void slide_pselect_stack_copy(void) {
           atomic_load(&slide_consume_last_sched_ret),
           atomic_load(&slide_consume_last_sched_errno));
 #endif
+#if defined(APP_PSELECT_ACCEPT_SCHED_ONLY) && APP_PSELECT_ACCEPT_SCHED_ONLY
+  /* pselect times out (ret == 0) once the timerfd window elapses; sched_ok > 0
+   * proves the sched_setattr race ran inside that blocked window. */
+  atomic_store(&slide_stack_write_window,
+               ret >= 0 && atomic_load(&slide_consume_sched_ok) > 0);
+#else
   atomic_store(&slide_stack_write_window,
                ret > 0 && atomic_load(&slide_consume_sched_ok) > 0);
+#endif
 
   close(high_read);
   if (block_fd != pipefd[0]) {
