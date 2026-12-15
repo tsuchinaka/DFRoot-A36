@@ -203,9 +203,9 @@ final class Runner {
         reporter.report("=== setup ===\n");
 
         File ksud = new File(files, KSUD_ASSET);
-        if (!ksud.isFile() || ksud.length() == 0) {
-            stageAsset(de, KSUD_ASSET, true, files);
-        }
+        // Always replace from this APK's assets: an older install may have
+        // left a different keystore/KernelSU build under the same name.
+        stageAsset(de, KSUD_ASSET, true, files);
         //noinspection ResultOfMethodCallIgnored
         ksud.setReadable(true, false);
         reporter.report("ksud staged to: " + ksud.getAbsolutePath()
@@ -864,7 +864,8 @@ final class Runner {
 
     static void stageAsset(Context ctx, String name, boolean executable, File dir) throws IOException {
         File dest = new File(dir, name);
-        File tmp = new File(dest.getPath() + ".tmp");
+        File tmp = new File(dest.getPath() + ".tmp." + android.os.Process.myPid()
+                + "." + System.nanoTime());
 
         try (InputStream in = ctx.getAssets().open(name);
              OutputStream out = new FileOutputStream(tmp)) {
@@ -873,6 +874,10 @@ final class Runner {
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
             }
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            throw e;
         }
 
         if (!tmp.renameTo(dest)) {
