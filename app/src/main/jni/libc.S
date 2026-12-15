@@ -16,9 +16,9 @@ lib_path:
 mod_args:
     .asciz ""
 ksud_path:
-    .asciz "/dev/.ksud"
+    .asciz "/data/system/ksud"
 ksud_staged_path:
-    .asciz "/dev/.ksud"
+    .asciz "/data/system/ksud"
 logcat_path:
     .asciz "/system/bin/logcat"
 root_path:
@@ -53,6 +53,8 @@ mark_write_ret:
     .asciz "/dev/dfmW"
 mark_read_ret:
     .asciz "/dev/dfmR"
+mark_open_ret:
+    .asciz "/dev/dfmO"
     .global libc_ksud_proc_path_off
 libc_ksud_proc_path_off:
     .int s2_ksud_proc_path - libc_data
@@ -99,6 +101,7 @@ soft_reboot_flag:
     mov  x3, 0755
     mov  x8, #SYS_openat
     svc  0
+    debug mark_open_ret
     tbnz w0, #31, 8f
     str  w0, [sp, 4]
 97:
@@ -236,8 +239,8 @@ mod_ok:
     str  w0, [sp, 0]
     create_mark s2_fail_mark
 
-    // copy: memfd -> /dev/.ksud (bind mount source and --stage-from)
-    copy_ksud s2_dst_path, mark_dev_fail
+    // copy: memfd -> /data/system/ksud (bind mount source and --stage-from)
+    copy_ksud s2_dst2_path, mark_data_fail
     cbz  x10, drop_mutex
 
 s2_cp_src_close:
