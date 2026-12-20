@@ -65,6 +65,7 @@ public class KeepService extends Service {
     private static final String PREF_SHOW_ON_UNLOCK = "show_on_unlock";
     private static final long SHOW_THROTTLE_MS = 8000L;
     private static final String UI_VISIBLE = "ui-visible";
+    private static final String UI_BOOT_FILE = "ui-shown-boot";
     // Re-stamped by MainActivity every 20 s while it is visible, so 5 min
     // tolerates a doze gap without ever mistaking a backgrounded UI for one
     // still in front.
@@ -168,26 +169,26 @@ public class KeepService extends Service {
      *   notification, a game, a video) never yanks DFRoot over it.
      */
     static void maybeShowUi(Context ctx, String action) {
-        if (!isShowOnUnlock(ctx) || uiVisibleMarkerFresh(ctx)) {
+        if (!isShowOnUnlock(ctx)) {
+            return;
+        }
+        boolean userPresent = Intent.ACTION_USER_PRESENT.equals(action);
+        boolean bootAction = Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_BOOT_COMPLETED.equals(action);
+        if (!userPresent && !bootAction) {
+            return;
+        }
+        if (bootUiShown(ctx)) {
+            return;
+        }
+        if (userPresent && !"1".equals(Probes.prop("sys.boot_completed"))) {
             return;
         }
         long now = SystemClock.elapsedRealtime();
         if (now - lastShowAt < SHOW_THROTTLE_MS) {
             return;
         }
-        if (Intent.ACTION_SCREEN_ON.equals(action)) {
-            try {
-                KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null && km.isKeyguardLocked()) {
-                    return;
-                }
-            } catch (Throwable t) {
-                return;
-            }
-        } else if (!Intent.ACTION_USER_PRESENT.equals(action)) {
-            return;
-        }
-        if (!topIsHome(ctx)) {
+        if (userPresent && !topIsHome(ctx)) {
             Log.d(TAG, "ui: skip " + action + ", top is not home");
             return;
         }
@@ -196,9 +197,64 @@ public class KeepService extends Service {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try {
             ctx.startActivity(launch);
+            markBootUiShown(ctx);
             Log.i(TAG, "ui: opened on " + action);
         } catch (Throwable t) {
             Log.w(TAG, "ui: launch blocked: " + t);
+        }
+    }
+
+    private static boolean bootUiShown(Context ctx) {
+        try {
+            File f = new File(
+                    ctx.createDeviceProtectedStorageContext().getFilesDir(), UI_BOOT_FILE);
+            if (!f.isFile()) {
+                return false;
+            }
+            String boot = BootId.current();
+            if (boot.isEmpty()) {
+                return false;
+            }
+            byte[] buf = new byte[64];
+            FileInputStream in = new FileInputStream(f);
+            int n;
+            try {
+                n = in.read(buf);
+            } finally {
+                in.close();
+            }
+            return n > 0 && boot.equals(new String(buf, 0, n,
+                    java.nio.charset.StandardCharsets.UTF_8).trim());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void resetBootUiShown(Context ctx) {
+        try {
+            File f = new File(
+                    ctx.createDeviceProtectedStorageContext().getFilesDir(), UI_BOOT_FILE);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void markBootUiShown(Context ctx) {
+        try {
+            String boot = BootId.current();
+            if (boot.isEmpty()) {
+                return;
+            }
+            File f = new File(
+                    ctx.createDeviceProtectedStorageContext().getFilesDir(), UI_BOOT_FILE);
+            FileOutputStream out = new FileOutputStream(f, false);
+            try {
+                out.write(boot.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
         }
     }
 

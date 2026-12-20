@@ -62,7 +62,12 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent == null ? "null" : String.valueOf(intent.getAction());
         Log.i(TAG, "boot: " + action);
-        if (Intent.ACTION_USER_PRESENT.equals(action)) {
+        if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) {
+            KeepService.resetBootUiShown(context.getApplicationContext());
+        }
+        if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_USER_PRESENT.equals(action)) {
             KeepService.maybeShowUi(context.getApplicationContext(), action);
         }
         if (!isAutoEnabled(context)) {

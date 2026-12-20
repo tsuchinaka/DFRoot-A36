@@ -38,13 +38,21 @@ final class KgBroadcast {
             return "[kg-broadcast] throttled\n";
         }
         lastAt = now;
-        try {
-            Intent intent = new Intent(MANUAL_UNLOCK).setPackage(CLIENT);
-            ctx.sendBroadcast(intent);
-            return "[kg-broadcast] unlock cleanup queued\n";
-        } catch (Throwable t) {
-            Log.w(TAG, "kg broadcast: " + t);
-            return "[kg-broadcast] blocked: " + t + "\n";
+        int uid = Runner.kgUid(ctx);
+        String cmd = "/system/bin/am broadcast -a " + MANUAL_UNLOCK
+                + " -p " + CLIENT + " 2>&1";
+        String out = Runner.suScript(20L,
+                "/system/bin/su " + uid + " -c '" + cmd + "'");
+        if (out == null) {
+            return "[kg-broadcast] su failed\n";
         }
+        if (out.contains("Broadcast completed")) {
+            return "[kg-broadcast] sent as uid " + uid + "\n";
+        }
+        String flat = out.trim().replace('\n', ' ');
+        if (flat.length() > 160) {
+            flat = flat.substring(0, 160);
+        }
+        return "[kg-broadcast] failed: " + flat + "\n";
     }
 }

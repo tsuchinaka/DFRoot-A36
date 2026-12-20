@@ -583,8 +583,10 @@ final class Runner {
         int state = res.post >= 0 ? res.post : TextParse.kgState(prop);
 
         // Nested `su <uid>` is not guaranteed on every su build; if the
-        // service section failed, retry it the way the old flow did.
-        if (!serviceOk && before >= 2 && before <= 4) {
+        // service section failed, retry it the way the old flow did. Only a
+        // Locked TA needs the service unlock; Active is deliberately skipped
+        // to avoid a no-op TA unlockScreen that can write a one-way fuse.
+        if (!serviceOk && before == 3) {
             String fallback = runAndRead(30L, "su", String.valueOf(uid), "-c", KG_UNLOCK);
             if (fallback != null && fallback.contains("Result:")) {
                 serviceOk = true;
@@ -627,9 +629,12 @@ final class Runner {
         // the real "no confirmed unlock" case.
         boolean real = (state == 4 || (state >= 0 && state != 2 && state != 3))
                 || (before == 3 && state == 2);
-        if (real && (res.unlockErr == 0 || res.skipped)) {
-            reporter.report(KgBroadcast.apply(ctx));
-            res.broadcast = true;
+        boolean cleanup = (state == 2 && res.unlockErr == 0)
+                || (real && (res.unlockErr == 0 || res.skipped));
+        if (cleanup) {
+            String b = KgBroadcast.apply(ctx);
+            reporter.report(b);
+            res.broadcast = b.contains("sent as uid") || b.contains("throttled");
         } else {
             reporter.report("[kg-broadcast] skipped (no confirmed unlock)\n");
         }
@@ -652,16 +657,19 @@ final class Runner {
             }
         }
 
-        // Last line of defence for a still-Active TA: the supervisor keeps
-        // simPolicyUnlock=true against every client policy reapplication.
-        if (state == 2 && !res.policyUnlocked
-                && (res.broadcast || TextParse.simPolicyUnlocked(KgPolicy.xml(ctx)))) {
+        // Last line of defence for a still-Active TA: if the uid-10085
+        // broadcast could not be confirmed, restart the client so it reloads
+        // simPolicyUnlock=true from the file instead of keeping a stale value.
+        if (state == 2 && !res.broadcast) {
             String killOut = Runner.suScript(30L,
                     "am force-stop com.samsung.android.kgclient >/dev/null 2>&1\n"
                             + "sleep 1\n"
+                            + "/system/bin/su " + uid
+                            + " -c '/system/bin/am start-service -n com.samsung.android.kgclient/.events.KGEventService -a com.samsung.android.kgclient.ACTION_START_KGEVENTSERVICE' >/dev/null 2>&1\n"
+                            + "sleep 1\n"
                             + "pidof com.samsung.android.kgclient || true");
             if (killOut != null) {
-                reporter.report("[kg] killed kgclient to apply policy-unlocked state\n");
+                reporter.report("[kg] restarted kgclient to apply policy-unlocked state\n");
                 res.policyUnlocked = true;
             }
         }
@@ -680,7 +688,7 @@ final class Runner {
         return res;
     }
 
-    private static int kgUid(Context ctx) {
+    static int kgUid(Context ctx) {
         try {
             return ctx.getPackageManager()
                     .getPackageUid("com.samsung.android.kgclient", 0);
@@ -708,21 +716,44 @@ final class Runner {
         // SimStateChangeReceiver is not part of IntegritySeUtil's checked set.
         // Disabling it keeps the client from evaluating a missing tray; the
         // forced pass in KgWatchdog remains the recovery path for boot policy.
+        // The package is protected, so pm must run as the kgclient uid; root
+        // pm disable fails with "Cannot disable a protected package".
+        // Active (2) and Completed (4) skip the TA unlock entirely: unlockScreen
+        // is a no-op there and can write a one-way fuse. Only Locked (3) calls
+        // the helper and the service unlock.
         String script = ""
                 + "set +e\n"
                 + "HELPER='" + helper.getAbsolutePath() + "'\n"
-                + "/system/bin/pm disable --user 0 com.samsung.android.kgclient/com.samsung.android.kgclient.receiver.SimStateChangeReceiver >/dev/null 2>&1\n"
-                + "OUT=$($HELPER unlock)\n"
-                + "echo \"$OUT\"\n"
-                + "PRE=$(echo \"$OUT\" | sed -n 's/^pre_state=\\(-*[0-9][0-9]*\\).*/\\1/p')\n"
-                + "case \"$PRE\" in\n"
-                + "  2|3|4)\n"
+                + "/system/bin/su " + uid + " -c '/system/bin/pm disable --user 0 com.samsung.android.kgclient/com.samsung.android.kgclient.receiver.SimStateChangeReceiver >/dev/null 2>&1'\n"
+                + "STATE=$(getprop knox.kg.state)\n"
+                + "case \"$STATE\" in\n"
+                + "  Active|active)\n"
+                + "    echo 'pre_state=2 pre_err=0'\n"
+                + "    echo 'unlock=0 unlock_err=0 skipped=1'\n"
+                + "    echo 'post_state=2 post_err=0'\n"
                 + "    echo @@SERVICE@@\n"
-                + "    /system/bin/su " + uid + " -c 'service call knoxguard_service 35' 2>&1\n"
+                + "    echo 'Result: skipped'\n"
+                + "    ;;\n"
+                + "  Completed|completed)\n"
+                + "    echo 'pre_state=4 pre_err=0'\n"
+                + "    echo 'unlock=0 unlock_err=0 skipped=1'\n"
+                + "    echo 'post_state=4 post_err=0'\n"
+                + "    echo @@SERVICE@@\n"
+                + "    echo 'Result: skipped'\n"
                 + "    ;;\n"
                 + "  *)\n"
+                + "    OUT=$($HELPER unlock)\n"
+                + "    echo \"$OUT\"\n"
+                + "    PRE=$(echo \"$OUT\" | sed -n 's/^pre_state=\\(-*[0-9][0-9]*\\).*/\\1/p')\n"
                 + "    echo @@SERVICE@@\n"
-                + "    echo skipped\n"
+                + "    case \"$PRE\" in\n"
+                + "      2|3|4)\n"
+                + "        /system/bin/su " + uid + " -c 'service call knoxguard_service 35' 2>&1\n"
+                + "        ;;\n"
+                + "      *)\n"
+                + "        echo 'Result: skipped'\n"
+                + "        ;;\n"
+                + "    esac\n"
                 + "    ;;\n"
                 + "esac\n"
                 + "echo @@PROP@@\n"
@@ -763,7 +794,7 @@ final class Runner {
             service = service.substring(0, prop);
         }
         if (service.contains("skipped")) {
-            return false;
+            return true;
         }
         if (service.contains("Exception") || service.contains("Error")) {
             return false;

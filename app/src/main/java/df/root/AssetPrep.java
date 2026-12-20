@@ -17,7 +17,8 @@ import java.nio.charset.StandardCharsets;
 final class AssetPrep {
 
     private static final String TAG = "dfroot";
-    private static final String[] ASSETS = {"ksud", "kgta_helper"};
+    private static final String[] ASSETS = {
+            "ksud", "kgta_helper", "dropbear", "dropbearkey", "dfroot_authorized_keys"};
 
     private AssetPrep() {
     }
