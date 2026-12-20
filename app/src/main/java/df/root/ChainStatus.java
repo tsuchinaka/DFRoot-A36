@@ -20,6 +20,7 @@ import java.util.Map;
 final class ChainStatus {
 
     static final String STAGE_FILE = "root-stage";
+    static final String LIVE_FILE = "chain-live";
     static final int NO_RC = -999;
 
     String stage = "";
@@ -31,6 +32,8 @@ final class ChainStatus {
     long retryAt;
     boolean sameBoot;
     long readAt;
+    String live = "";
+    long liveAgeMs = 0L;
 
     private ChainStatus() {
     }
@@ -69,7 +72,37 @@ final class ChainStatus {
         s.lastAt = parse(map.get("last_at"));
         s.lastAct = map.getOrDefault("last_act", "");
         s.retryAt = parse(map.get("retry_at"));
+        readLive(ctx, s, boot);
         return s;
+    }
+
+    /** Current chain activity, written by the :chain process while a pass runs. */
+    private static void readLive(Context ctx, ChainStatus s, String boot) {
+        if (!s.sameBoot) {
+            return;
+        }
+        Map<String, String> map = new HashMap<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(new File(dir(ctx), LIVE_FILE)),
+                StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int eq = line.indexOf('=');
+                if (eq > 0) {
+                    map.put(line.substring(0, eq), line.substring(eq + 1));
+                }
+            }
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (!boot.equals(map.getOrDefault("boot_id", ""))) {
+            return;
+        }
+        s.live = map.getOrDefault("text", "");
+        long at = parse(map.get("at"));
+        if (at > 0) {
+            s.liveAgeMs = Math.max(0L, SystemClock.elapsedRealtime() - at);
+        }
     }
 
     private static File dir(Context ctx) {

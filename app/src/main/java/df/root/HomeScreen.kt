@@ -113,16 +113,19 @@ fun HomeScreen(
     } else {
         0L
     }
+    // The boot chain runs in :chain, not in this process, so state.running is
+    // false for it; the live marker is what tells the user what it is doing.
+    val liveActive = !state.running && chain.liveActive()
 
     val tone = when {
-        state.running -> colors.primary
+        state.running || liveActive -> colors.primary
         !state.targetOk || chain.needsReboot() -> status.bad
         chain.noAllowlist() || chain.stalled() -> status.warn
         state.rootLive -> status.ok
         else -> colors.onSurface
     }
     val heroContainer = when {
-        state.running -> colors.primaryContainer
+        state.running || liveActive -> colors.primaryContainer
         !state.targetOk || chain.needsReboot() -> status.badContainer
         chain.noAllowlist() || chain.stalled() -> status.warnContainer
         state.rootLive -> status.okContainer
@@ -130,7 +133,7 @@ fun HomeScreen(
     }
     val title = when {
         !state.targetOk -> stringResource(R.string.home_big_unsupported)
-        state.running -> stringResource(R.string.home_big_running)
+        state.running || liveActive -> stringResource(R.string.home_big_running)
         chain.needsReboot() -> stringResource(R.string.chain_needs_reboot_title)
         chain.noAllowlist() -> stringResource(R.string.chain_no_allowlist_title)
         state.rootLive -> stringResource(R.string.home_big_live)
@@ -142,6 +145,7 @@ fun HomeScreen(
             stringResource(R.string.target_unsupported)
         }
         state.running -> state.phase.ifEmpty { stringResource(R.string.action_running) }
+        liveActive -> chain.live
         chain.needsReboot() -> stringResource(R.string.chain_needs_reboot_body)
         chain.noAllowlist() -> stringResource(R.string.chain_no_allowlist_body)
         state.rootLive -> stringResource(R.string.su_ok)
@@ -156,7 +160,7 @@ fun HomeScreen(
     }
     val pillRes = when {
         !state.targetOk -> R.string.pill_unsupported
-        state.running -> R.string.pill_running
+        state.running || liveActive -> R.string.pill_running
         chain.needsReboot() -> R.string.pill_reboot
         chain.noAllowlist() -> R.string.pill_no_allowlist
         state.rootLive -> R.string.pill_live
@@ -184,8 +188,8 @@ fun HomeScreen(
                 tone = tone,
                 container = heroContainer,
                 pill = stringResource(pillRes),
-                running = state.running,
-                phase = state.phase,
+                running = state.running || liveActive,
+                phase = if (liveActive) chain.live else state.phase,
                 elapsedMs = elapsed,
                 runLabel = runLabel,
                 runEnabled = !state.running && state.targetOk,
@@ -377,12 +381,16 @@ private fun HeroCard(
                             text = phase.ifEmpty { stringResource(R.string.action_running) },
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = "${elapsedMs / 1000L}s",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.primary,
-                        )
+                        if (elapsedMs > 0) {
+                            Text(
+                                text = "${elapsedMs / 1000L}s",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colors.primary,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearWavyProgressIndicator(

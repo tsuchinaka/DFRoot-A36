@@ -139,9 +139,25 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         probeJob = viewModelScope.launch {
             while (true) {
                 refresh()
-                delay(PROBE_INTERVAL_MS)
+                // The boot chain writes its current step once a second; a full
+                // refresh probes su and is expensive, so only the cheap chain
+                // file is re-read at that cadence.
+                var waited = 0L
+                while (waited < PROBE_INTERVAL_MS) {
+                    delay(LIVE_POLL_MS)
+                    waited += LIVE_POLL_MS
+                    refreshLive()
+                }
             }
         }
+    }
+
+    private suspend fun refreshLive() {
+        val fresh = withContext(Dispatchers.IO) { readChain(context) }
+        if (fresh.live.isEmpty() && !_state.value.chain.liveActive()) {
+            return
+        }
+        _state.update { it.copy(chain = fresh) }
     }
 
     private suspend fun refresh() {
@@ -699,6 +715,7 @@ class DfrootViewModel(app: Application) : AndroidViewModel(app), IReporter {
         const val FILE_KEEP = 256L * 1024L
         const val ROOT_WAIT_MS = 180000L
         const val PROBE_INTERVAL_MS = 30000L
+        const val LIVE_POLL_MS = 1000L
         const val SU_VERIFY_MS = 300000L
         const val MANAGER_REFRESH_MS = 300000L
         const val LAST_PASS_INTERVAL_MS = 60000L

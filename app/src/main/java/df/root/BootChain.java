@@ -47,6 +47,7 @@ final class BootChain {
     private static final long USER_UNLOCK_COOLDOWN_MS = 300000L;
     private static final int GATE_MAX_PENDING = 8;
     private static final long GATE_RETRY_MS = 5000L;
+    private static final long BOOT_SETTLE_GATE_MS = 45000L;
     private static final long WAKE_ATTEMPT_MS = 900000L;
     private static final long WAKE_OVERLAY_MS = 200000L;
     private static final long WAKE_GAP_MS = 45000L;
@@ -100,7 +101,7 @@ final class BootChain {
         final Context deCtx = appCtx.createDeviceProtectedStorageContext();
         final String act = action == null ? "boot" : action;
         loadStage(deCtx);
-        Buffer log = new Buffer();
+        Buffer log = new Buffer(deCtx);
         long t0 = SystemClock.elapsedRealtime();
         boolean claimed = false;
         passRc = ChainStatus.NO_RC;
@@ -134,6 +135,7 @@ final class BootChain {
             }
             log.report("chain: total " + total + "ms " + Stats.snapshot() + "\n");
             saveStage(deCtx);
+            clearLive(deCtx);
             log.flush(appCtx, deCtx);
         }
     }
@@ -418,6 +420,12 @@ final class BootChain {
         if (!dataReady) {
             return "data_system";
         }
+        // The boot storm allocates heavily for the first minute and steals the
+        // page the p0 oracle frees; every attempt in that window missed the
+        // pipe reclaim. Let the storm pass before the first exploit.
+        if (SystemClock.elapsedRealtime() < BOOT_SETTLE_GATE_MS) {
+            return "settle=" + (SystemClock.elapsedRealtime() / 1000L) + "s";
+        }
         return null;
     }
 
@@ -568,6 +576,37 @@ final class BootChain {
     }
 
 
+    // ------------------------------------------------------------------ live
+
+    /**
+     * Publishes the current chain step for the UI. The chain runs in :chain and
+     * the UI in the main process, so this file is the only live channel; the
+     * stage file is rewritten once per pass, not while an attempt runs.
+     */
+    private static void writeLive(Context deCtx, String text) {
+        try {
+            File f = new File(deCtx.getFilesDir(), ChainStatus.LIVE_FILE);
+            File tmp = new File(f.getPath() + ".tmp");
+            FileOutputStream out = new FileOutputStream(tmp, false);
+            try {
+                out.write(("boot_id=" + BootId.current() + "\n"
+                        + "at=" + SystemClock.elapsedRealtime() + "\n"
+                        + "text=" + text + "\n").getBytes(StandardCharsets.UTF_8));
+            } finally {
+                out.close();
+            }
+            if (!tmp.renameTo(f)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void clearLive(Context deCtx) {
+        writeLive(deCtx, "");
+    }
+
     private static int parse(String value) {
         try {
             return Integer.parseInt(value.trim());
@@ -588,6 +627,13 @@ final class BootChain {
 
     private static final class Buffer implements IReporter {
         private final StringBuilder sb = new StringBuilder();
+        private final Context deCtx;
+        private long lastLiveAt;
+        private String lastLive = "";
+
+        Buffer(Context deCtx) {
+            this.deCtx = deCtx;
+        }
 
         @Override
         public void report(String msg) {
@@ -599,6 +645,24 @@ final class BootChain {
             if (sb.length() > 262144) {
                 sb.delete(0, sb.length() - 131072);
             }
+            noteLive(msg);
+        }
+
+        private void noteLive(String msg) {
+            String line = msg.trim().replace('\n', ' ').replace('\r', ' ');
+            if (line.length() > 160) {
+                line = line.substring(0, 160);
+            }
+            if (line.isEmpty() || line.equals(lastLive)) {
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastLiveAt < 1000L) {
+                return;
+            }
+            lastLive = line;
+            lastLiveAt = now;
+            writeLive(deCtx, line);
         }
 
         void flush(Context appCtx, Context deCtx) {

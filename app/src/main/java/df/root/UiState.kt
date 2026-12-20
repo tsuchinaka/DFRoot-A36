@@ -14,7 +14,11 @@ data class ChainUi(
     val lastAct: String = "",
     val retryAt: Long = 0L,
     val ran: Boolean = false,
+    val live: String = "",
+    val liveAgeMs: Long = 0L,
 ) {
+    fun liveActive(): Boolean = live.isNotEmpty() && liveAgeMs in 0L..150000L
+
     fun needsReboot(): Boolean = stage == "needs-reboot"
     fun noAllowlist(): Boolean = stage == "no-allowlist"
     fun unsupported(): Boolean = stage == "unsupported"
@@ -52,6 +56,8 @@ private fun ChainStatus.toUi() = ChainUi(
     lastAct = lastAct,
     retryAt = retryAt,
     ran = hasRun(),
+    live = live,
+    liveAgeMs = liveAgeMs,
 )
 
 private fun RootSide.toUi() = RootUi(
