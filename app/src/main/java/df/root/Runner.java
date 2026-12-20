@@ -307,6 +307,10 @@ final class Runner {
             return -1;
         }
         reporter.report("[exploit] su live: " + probe.detail + "\n");
+        // Record the boot as rooted before the overlay wait: if the app process
+        // is restarted while it runs, the next chain pass still knows this
+        // boot already has su.
+        RootRecord.markRooted(de);
         applyOverlay(ctx, reporter, 120000L);
         return 0;
     }

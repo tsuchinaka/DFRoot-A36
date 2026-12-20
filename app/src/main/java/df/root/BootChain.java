@@ -169,6 +169,9 @@ final class BootChain {
         RootProbe.Result probe = RootProbe.probe();
         if (RootRecord.rootedThisBoot(appCtx) && probe.live
                 && PostRoot.heartbeatHealthy()) {
+            stageName = "rooted";
+            ladder = 0;
+            nextRetryAt = 0L;
             log.report("chain: root and supervisor already healthy this boot\n");
             return;
         }
@@ -178,6 +181,7 @@ final class BootChain {
                 return;
             }
             log.report("chain: su live before anything, overlay only\n");
+            RootRecord.markRooted(deCtx);
             PowerManager.WakeLock wake = acquire(appCtx, WAKE_OVERLAY_MS);
             try {
                 Runner.applyOverlay(deCtx, log, OVERLAY_WAIT_MS);
