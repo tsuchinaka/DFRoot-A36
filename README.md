@@ -9,10 +9,10 @@ Temporary KernelSU root for the Samsung Galaxy A36 5G (`SM-A366E`) using
 GhostLock (`CVE-2026-43499`). Tap one button, `su` starts working, no reboot and
 no cable. It can also root on boot/unlock and re-apply the Knox Guard unlock.
 
-Current release: [`v5.1.3-ui-ssh`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v5.1.3-ui-ssh)
+Current release: [`v5.1.4-live`](https://github.com/tsuchinaka/DFRoot-A36/releases/tag/v5.1.4-live)
 - APK: `dfroot.apk`
-- Version: `5.1.3-ui-ssh` (`versionCode 78`), arm64 only
-- SHA-256: `b1104c67f515698513b7581dad5861a24d2012381879b79eddff211acd0e7bc4`
+- Version: `5.1.4-live` (`versionCode 79`), arm64 only
+- SHA-256: `b21f5e237ff3142c8c1e756a1f16a92653ef309eaa44e96baa6678d502708569`
 - Signer SHA-256: `102d90dc8c0a2f9cd0feb7cef1720bc8029db8e7618f254fc35d49ee0adc34c9` (`10:2D:90:…`), updates in place
 - Build and unit tests passed in CI
 
